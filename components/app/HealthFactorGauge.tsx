@@ -15,12 +15,7 @@ export function HealthFactorGauge({
   const numeric = hf === "inf" ? 2 : hf;
   const clamped = Math.min(2.2, Math.max(0, numeric));
   const pct = clamped / 2.2;
-  const color =
-    band === "very-safe"
-      ? "#ffffff"
-      : band === "safe"
-        ? "#d4d4d4"
-        : "#ffffff";
+  const color = band === "liquidatable" ? "#fb7185" : band === "safe" ? "#fbbf24" : "#4ade80";
   const pulse = band === "liquidatable";
 
   return (
@@ -35,7 +30,7 @@ export function HealthFactorGauge({
             cy="60"
             r="50"
             fill="none"
-            stroke="rgba(255,255,255,0.08)"
+            stroke="rgba(255,255,255,0.12)"
             strokeWidth="8"
           />
           <circle
@@ -58,9 +53,7 @@ export function HealthFactorGauge({
             >
               {formatHf(hf)}
             </div>
-            <div className="font-raj text-xs uppercase tracking-[0.16em] text-white/45">
-              HF
-            </div>
+            {hf !== "inf" && <div className="font-raj text-xs uppercase tracking-[0.16em] text-white/55">Health</div>}
           </div>
         </div>
       </div>
@@ -68,12 +61,9 @@ export function HealthFactorGauge({
         <p className="font-orbitron text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
           Health factor
         </p>
-        <p className="mt-1 text-base font-medium" style={{ color }}>
-          {healthLabel(hf)}
-        </p>
+        {hf !== "inf" && <p className="mt-1 text-base font-medium" style={{ color }}>{healthLabel(hf)}</p>}
         <p className="mt-1 max-w-[18rem] text-sm leading-relaxed text-white/45">
-          HF = (Collateral × Liq. threshold) / Debt. Liquidatable below 1.00
-          (10,000 bps).
+          {hf === "inf" ? "You have no outstanding debt." : "Below 1.00, your collateral may be liquidated."}
         </p>
       </div>
     </div>

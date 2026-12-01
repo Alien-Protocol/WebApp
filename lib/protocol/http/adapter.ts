@@ -1,244 +1,146 @@
 "use client";
 
-import type {
-  AdminApi,
-  EngineApi,
-  OracleApi,
-  PoolApi,
-  ProtocolClient,
-  VaultApi,
-} from "@/lib/protocol/client";
-import { ProtocolError } from "@/lib/protocol/errors";
-import {
-  emptySnapshot,
-  type AccrueResult,
-  type AssetConfig,
-  type Debt,
-  type LiquidateTxResult,
-  type Position,
-  type PriceData,
-  type ProtocolSnapshot,
-  type RepayResult,
-  type TxResult,
-} from "@/lib/protocol/types";
+import { supportsAdminAction, type AdminContract } from "../admin";
+import { appConfig } from "@/lib/config";
+import { emptySnapshot, type ProtocolSnapshot } from "../types";
 
-type HttpClientOptions = {
-  baseUrl: string;
-  timeoutMs: number;
-  pollIntervalMs: number;
-};
 
-type ErrorBody = { error?: string; message?: string };
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch("/api/v1/" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store", signal: AbortSignal.timeout(appConfig.requestTimeoutMs),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? data.status ?? "Contract request failed");
+  return data as T;
+}
 
-/**
- * REST contract expected by this adapter. Point NEXT_PUBLIC_API_BASE_URL at a
- * backend that implements these routes and the UI does not need to change.
- *
- * GET    /v1/state
- * POST   /v1/vault/deposit              { user, symbol, amount }
- * POST   /v1/vault/withdraw             { user, symbol, amount }
- * GET    /v1/vault/positions
- * GET    /v1/vault/positions/:user
- * GET    /v1/vault/assets/:symbol
- * POST   /v1/pool/supply                { user, amount }
- * POST   /v1/pool/withdraw              { user, amount }
- * POST   /v1/pool/borrow                { user, asset, amount }
- * POST   /v1/pool/repay                 { user, amount }
- * POST   /v1/pool/repay-for             { payer, user, amount }
- * POST   /v1/pool/accrue                { user }
- * GET    /v1/pool/supply/:user
- * GET    /v1/pool/debt/:user
- * GET    /v1/pool/limit/:user
- * GET    /v1/oracle/prices/:symbol
- * GET    /v1/oracle/staleness
- * POST   /v1/engine/liquidate           { liquidator, user, repayUsd }
- * GET    /v1/engine/bonus?repayUsd=
- * GET    /v1/engine/partial-repay/:user
- * POST   /v1/admin/vault/pause          { op, paused }
- * POST   /v1/admin/pool/pause           { op, paused }
- * POST   /v1/admin/assets/:symbol       { supported?, tokenDecimals?, ... }
- * POST   /v1/admin/oracle               { paused?, stalenessThresholdSec?, feeders? }
- * POST   /v1/admin/oracle/prices/:symbol { stale }
- */
-export function createHttpClient(opts: HttpClientOptions): ProtocolClient {
+function rawAmount(value: string, decimals: number) {
+  const match = /^(\d*)(?:\.(\d*))?$/.exec(value.replace(/,/g, "").trim());
+  if (!match || (match[2]?.replace(/0+$/, "").length ?? 0) > decimals) throw new Error("Invalid token precision");
+  const raw = BigInt((match[1] || "0") + (match[2] ?? "").slice(0, decimals).padEnd(decimals, "0"));
+  if (raw <= 0 || raw >= BigInt(2) ** BigInt(127)) throw new Error("Invalid token amount");
+  return raw.toString();
+}
+
+export function createHttpClient() {
   let snapshot = emptySnapshot();
+  let user: string | null = null;
+  let revision = 0;
+  let loading: number | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
   const listeners = new Set<() => void>();
+  function emit() { listeners.forEach(listener => listener()); }
 
-  function emit() {
-    listeners.forEach((listener) => listener());
-  }
-
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  // Keep recent views in this tab so returning to a page can paint immediately.
+  const cacheKey = () => "alien:state:v2:" + appConfig.stellarNetwork + ":" + (user ?? "public");
+  function restore() {
     try {
-      const res = await fetch(`${opts.baseUrl}${path}`, {
-        ...init,
-        headers: {
-          Accept: "application/json",
-          ...(init.body ? { "Content-Type": "application/json" } : {}),
-          ...init.headers,
-        },
-        signal: controller.signal,
-      });
-      const text = await res.text();
-      const body = text ? (JSON.parse(text) as T | ErrorBody) : ({} as T);
-      if (!res.ok) {
-        const err = body as ErrorBody;
-        throw new ProtocolError(err.error ?? err.message ?? `Request failed (${res.status})`, {
-          status: res.status,
-        });
+      const data = JSON.parse(sessionStorage.getItem(cacheKey()) ?? "null");
+      if (data && Date.now() - data.at < 30_000 && data.snapshot.assets?.length) {
+        snapshot = data.snapshot;
       }
-      return body as T;
-    } catch (err) {
-      if (err instanceof ProtocolError) throw err;
-      if (err instanceof Error && err.name === "AbortError") {
-        throw new ProtocolError("Network error", { code: "Network error" });
-      }
-      throw new ProtocolError(
-        err instanceof Error ? err.message : "Network error",
-        { code: "Network error" },
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  function get<T>(path: string) {
-    return request<T>(path);
-  }
-
-  function post<T>(path: string, body?: unknown) {
-    return request<T>(path, {
-      method: "POST",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    } catch { /* Storage can be disabled in private browsing. */ }
   }
 
   async function refresh() {
-    snapshot = await get<ProtocolSnapshot>("/v1/state");
+    const version = revision;
+    if (loading === version) return;
+    loading = version;
+    try {
+      const next = await request<ProtocolSnapshot>("state" + (user ? "?user=" + encodeURIComponent(user) : ""));
+      if (version === revision) {
+        snapshot = { ...next, events: snapshot.events };
+        try { sessionStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), snapshot })); }
+        catch { /* The in-memory snapshot is still available. */ }
+      }
+    } catch (error) {
+      if (version === revision) snapshot = { ...snapshot, loadError: error instanceof Error ? error.message : "Failed to load contract state" };
+    } finally {
+      if (loading === version) loading = undefined;
+      if (version === revision) emit();
+    }
+  }
+  function setAccount(address: string | null) {
+    if (address === user) return;
+    revision++;
+    user = address;
+    snapshot = emptySnapshot();
+    restore();
     emit();
+    if (listeners.size) void refresh();
   }
 
-  async function mutate<T>(path: string, body?: unknown): Promise<T> {
-    const result = await post<T>(path, body);
-    await refresh();
-    return result;
-  }
-
-  const vault: VaultApi = {
-    deposit: (user, symbol, amount) =>
-      mutate<TxResult>("/v1/vault/deposit", { user, symbol, amount }),
-    withdraw: (user, symbol, amount) =>
-      mutate<TxResult>("/v1/vault/withdraw", { user, symbol, amount }),
-    getPosition: (user) =>
-      get<Position>(`/v1/vault/positions/${encodeURIComponent(user)}`),
-    getAllPositions: () => get<Position[]>("/v1/vault/positions"),
-    getCollateralValue: async (user) =>
-      (await vault.getPosition(user)).collateralValueUsd,
-    getHealthFactor: async (user) => (await vault.getPosition(user)).healthFactor,
-    isWithdrawalSafe: (user, symbol, amount) =>
-      get<boolean>(
-        `/v1/vault/withdraw-safe?user=${encodeURIComponent(user)}&symbol=${encodeURIComponent(symbol)}&amount=${amount}`,
-      ),
-    getAssetConfig: (symbol) =>
-      get<AssetConfig | undefined>(`/v1/vault/assets/${encodeURIComponent(symbol)}`),
-    isSupportedAsset: async (symbol) =>
-      Boolean((await vault.getAssetConfig(symbol))?.supported),
-  };
-
-  const pool: PoolApi = {
-    supply: (user, amount) => mutate<TxResult>("/v1/pool/supply", { user, amount }),
-    withdrawLiquidity: (user, amount) =>
-      mutate<TxResult>("/v1/pool/withdraw", { user, amount }),
-    getUserSupply: (user) => get<number>(`/v1/pool/supply/${encodeURIComponent(user)}`),
-    getTotalSupply: async () => snapshot.pool.totalSupply,
-    getAvailableLiquidity: async () => snapshot.pool.availableLiquidity,
-    getUtilizationBps: async () => snapshot.pool.utilizationBps,
-    borrow: (user, asset, amount) =>
-      mutate<TxResult>("/v1/pool/borrow", { user, asset, amount }),
-    repay: (user, amount) => mutate<RepayResult>("/v1/pool/repay", { user, amount }),
-    repayFor: (payer, user, amount) =>
-      mutate<RepayResult>("/v1/pool/repay-for", { payer, user, amount }),
-    getDebt: (user) => get<Debt>(`/v1/pool/debt/${encodeURIComponent(user)}`),
-    accrueInterest: (user) => mutate<AccrueResult>("/v1/pool/accrue", { user }),
-    calculateLimit: (user) => get<number>(`/v1/pool/limit/${encodeURIComponent(user)}`),
-    isLiquidatable: async (user) => {
-      const hf = (await vault.getPosition(user)).healthFactor;
-      return hf !== "inf" && hf < 1;
-    },
-  };
-
-  const oracle: OracleApi = {
-    getPrice: (symbol) =>
-      get<PriceData | undefined>(`/v1/oracle/prices/${encodeURIComponent(symbol)}`),
-    isPriceFresh: async (symbol) =>
-      Boolean((await oracle.getPrice(symbol))?.fresh),
-    getStalenessThreshold: () => get<number>("/v1/oracle/staleness"),
-  };
-
-  const engine: EngineApi = {
-    isLiquidatable: (user) => pool.isLiquidatable(user),
-    calculateBonus: (repayUsd) => get<number>(`/v1/engine/bonus?repayUsd=${repayUsd}`),
-    calculatePartialRepayment: (user) =>
-      get<number>(`/v1/engine/partial-repay/${encodeURIComponent(user)}`),
-    liquidate: (liquidator, user, repayUsd) =>
-      mutate<LiquidateTxResult>("/v1/engine/liquidate", { liquidator, user, repayUsd }),
-  };
-
-  const admin: AdminApi = {
-    setVaultPause: async (op, paused) => {
-      await mutate("/v1/admin/vault/pause", { op, paused });
-    },
-    setPoolPause: async (op, paused) => {
-      await mutate("/v1/admin/pool/pause", { op, paused });
-    },
-    setAssetSupported: async (symbol, supported) => {
-      await mutate(`/v1/admin/assets/${encodeURIComponent(symbol)}`, { supported });
-    },
-    updateAssetConfig: async (symbol, patch) => {
-      await mutate(`/v1/admin/assets/${encodeURIComponent(symbol)}`, patch);
-    },
-    setOraclePaused: async (paused) => {
-      await mutate("/v1/admin/oracle", { paused });
-    },
-    setStalenessThreshold: async (sec) => {
-      await mutate("/v1/admin/oracle", { stalenessThresholdSec: sec });
-    },
-    markPriceStale: async (symbol, stale) => {
-      await mutate(`/v1/admin/oracle/prices/${encodeURIComponent(symbol)}`, { stale });
-    },
-    setFeeders: async (feeders) => {
-      await mutate("/v1/admin/oracle", { feeders });
-    },
-  };
-
-  if (typeof window !== "undefined") {
-    void refresh().catch((err) => {
-      console.error("[protocol] failed to load state", err);
-    });
-    setInterval(() => {
-      void refresh().catch(() => undefined);
-    }, opts.pollIntervalMs);
-  }
-
-  return {
-    mode: "http",
-    getSnapshot: () => snapshot,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    reset() {
-      snapshot = emptySnapshot();
+  async function write(contract: string, method: string, source: string, symbol: string, value: string) {
+    const token = snapshot.assets.find(a => a.symbol === symbol);
+    if (!token || source !== user) throw new Error("Refresh your wallet and token balances before signing");
+    const args = { user: source, amount: rawAmount(value, token.tokenDecimals),
+      ...(["supply", "withdraw_liquidity"].includes(method) ? {} : { asset: token.asset }) };
+    const hash = await send(contract, method, source, args);
+    if (source === user) {
+      const types = { supply: "Supplied", withdraw_liquidity: "LiquidityWithdrawn", borrow: "Borrowed", repay: "Repaid", deposit: "Deposited", withdraw: "Withdrawn" } as const;
+      const type = types[method as keyof typeof types];
+      snapshot = { ...snapshot, events: [{ id: hash, type, at: Math.floor(Date.now()/1000), module: contract === "lending-pool" ? "pool" : "vault",
+        user: source, asset: symbol, amount: Number(value), txHash: hash, status: "success" }, ...snapshot.events] };
+      revision++;
       emit();
+      void refresh();
+    }
+    return { txHash: hash };
+  }
+  async function send(contract: string, method: string, source: string, args: Record<string, unknown>) {
+    if (source !== user) throw new Error("Wallet account changed");
+    const prepared = await request<{ transactionXdr: string; networkPassphrase: string; requiredAuthSigners: string[] }>(
+      'contracts/' + contract + '/' + method + '/prepare', { args, source });
+    if (prepared.requiredAuthSigners.length) throw new Error("This operation requires additional authorization signatures");
+    const { ensureStellarKit, walletNetwork } = await import("@/lib/stellar/kit");
+    if (prepared.networkPassphrase !== walletNetwork()) throw new Error("Wallet and contract network settings differ");
+    const kit = await ensureStellarKit();
+    if ((await kit.getAddress()).address !== source) throw new Error("Wallet account changed");
+    const { signedTxXdr } = await kit.signTransaction(prepared.transactionXdr, { address: source, networkPassphrase: prepared.networkPassphrase });
+    const { hash } = await request<{ hash: string }>("transactions", { signedXdr: signedTxXdr });
+    window.dispatchEvent(new CustomEvent("protocol-submitted", { detail: hash }));
+    const until = Date.now() + 90_000;
+    while (Date.now() < until) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const tx = await request<{ status: string }>("transactions/" + hash);
+      if (tx.status === "FAILED") throw new Error("Transaction failed on Stellar: " + hash);
+      if (tx.status === "SUCCESS") {
+        return hash;
+      }
+    }
+    throw new Error("Confirmation is still pending. Check Stellar Expert before retrying: " + hash);
+  }
+  const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, "USDC", amount);
+  return {
+    async adminWrite(contract: AdminContract, method: string, source: string, args: Record<string, unknown>) {
+      if (!supportsAdminAction(contract, method)) throw new Error("Unknown admin action");
+      const txHash = await send(contract, method, source, args);
+      revision++;
+      void refresh();
+      return { txHash };
     },
-    vault,
-    pool,
-    oracle,
-    engine,
-    admin,
+    mode: "http" as const, setAccount, reset: () => setAccount(null), getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      if (!timer) {
+        if (!snapshot.assets.length) restore();
+        void refresh();
+        timer = setInterval(() => { if (!document.hidden) void refresh(); }, appConfig.pollIntervalMs);
+      }
+      return () => { listeners.delete(listener); if (!listeners.size) { clearInterval(timer); timer = undefined; } };
+    },
+    vault: {
+      deposit: (user: string, symbol: string, amount: string) => write("collateral-vault", "deposit", user, symbol, amount),
+      withdraw: (user: string, symbol: string, amount: string) => write("collateral-vault", "withdraw", user, symbol, amount),
+    },
+    pool: {
+      supply: (u: string, a: string) => pool("supply", u, a),
+      withdrawLiquidity: (u: string, a: string) => pool("withdraw_liquidity", u, a),
+      borrow: (u: string, _asset: "USDC", a: string) => pool("borrow", u, a),
+      repay: (u: string, a: string) => pool("repay", u, a),
+    },
   };
 }

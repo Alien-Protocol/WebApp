@@ -1,5 +1,9 @@
 "use client";
 
+import { useProtocolState } from "@/hooks/useProtocol";
+import { useAdmin } from "@/context/AdminContext";
+import { AlienSkeleton } from "./AlienSkeleton";
+import { appConfig } from "@/lib/config";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MenuIcon } from "lucide-react";
@@ -31,6 +35,9 @@ function isActive(path: string, href: string) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const state = useProtocolState();
+  const { roles } = useAdmin();
+  const links = roles.length ? [...NAV, { href: "/app/admin", label: "Admin" }] : NAV;
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -38,7 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="app-root relative min-h-dvh text-white">
       <SpaceFx />
       <div className="relative z-10 flex min-h-dvh flex-col">
-        <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-black/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <header className="fixed inset-x-0 top-0 z-50 border-b border-white/15 bg-black/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:h-20 sm:gap-4 sm:px-6 lg:gap-6 lg:px-8">
             <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -56,7 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
 
             <nav className="hidden min-w-0 flex-1 items-center justify-center gap-5 xl:gap-8 lg:flex">
-              {NAV.map((item) => (
+              {links.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -84,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="right"
-                  className="w-[min(100%,20rem)] border-white/15 bg-black p-0"
+                  className="w-[min(100%,20rem)] p-0"
                 >
                   <SheetHeader className="border-b border-white/10 px-4 py-5 text-left">
                     <SheetTitle className="font-orbitron text-sm uppercase tracking-[0.18em]">
@@ -92,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </SheetTitle>
                   </SheetHeader>
                   <nav className="flex flex-col px-2 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                    {NAV.map((item) => (
+                    {links.map((item) => (
                       <Link
                         key={item.href}
                         href={item.href}
@@ -112,7 +119,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 px-3 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[calc(4.5rem+env(safe-area-inset-top))] sm:px-6 sm:pb-10 sm:pt-[calc(6.25rem+env(safe-area-inset-top))] lg:px-8">
           <PauseBanner />
-          <main className="app-fade min-w-0 flex-1">{children}</main>
+          <main className="app-fade min-w-0 flex-1">
+            {state.loadError && <p role="alert" className="mb-4 text-sm text-amber-200">
+              {state.assets.length ? "Showing the last update. " : ""}{state.loadError} Retrying…
+            </p>}
+            {appConfig.dataSource === "http" && !state.assets.length && path !== "/app/admin" ? <AlienSkeleton /> : children}
+          </main>
         </div>
       </div>
       <TxModal />

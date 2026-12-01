@@ -39,7 +39,7 @@ export function TxModal() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-5 space-y-2 border border-white/15 bg-black p-3 text-sm">
+        <div className="mt-5 space-y-2 border border-white/25 bg-white/[0.03] p-3 text-sm">
           <Row
             k="Status"
             v={
@@ -48,12 +48,13 @@ export function TxModal() {
                 : phase === "signing"
                   ? "Signing with wallet…"
                   : phase === "pending"
-                    ? "Broadcasting to mock network…"
+                    ? "Waiting for confirmation…"
                     : phase === "success"
                       ? "Confirmed"
-                      : "Failed"
+                      : txHash ? "Check transaction status" : "Failed"
             }
           />
+          {phase === "error" && expertUrl ? <a href={expertUrl} target="_blank" rel="noreferrer">Check on Stellar Expert ↗</a> : null}
           {txHash ? <Row k="Tx" v={truncateAddress(txHash, 8, 8)} /> : null}
           {error ? <p className="text-sm text-red-300">{error}</p> : null}
         </div>

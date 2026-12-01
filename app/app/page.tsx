@@ -12,9 +12,9 @@ import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
 import { formatAmount, formatUsd } from "@/lib/format";
 import { RelativeTime } from "@/components/app/RelativeTime";
-import { ADDRESSES, BORROW_APR_BPS } from "@/lib/protocol/constants";
+import { ADDRESSES } from "@/lib/protocol/constants";
 import { borrowLimitRemaining } from "@/lib/protocol/math";
-import { derivePosition } from "@/lib/protocol/selectors";
+import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -25,11 +25,16 @@ export default function DashboardPage() {
   const pos = derivePosition(user, state);
   const debt = state.debts[user];
   const supply = state.supplies[user] ?? 0;
-  const limit = borrowLimitRemaining(
+  const limit = state.borrowAvailable ? state.borrowAvailable[user] : borrowLimitRemaining(
     pos.collateral,
     state.assets,
     debt?.total ?? 0,
   );
+  const priced = pos.collateral.every(c => state.prices.some(p => p.symbol === c.symbol));
+  const risk = state.vaultRisk?.[user];
+  const collateral = collateralDisplay(pos, state);
+  const collateralUsd = collateral.totalUsd;
+  const health = risk ? risk.healthFactor : priced || !state.debts[user]?.total ? pos.healthFactor : null;
   const events = state.events.filter((e) => !e.user || e.user === user);
 
   return (
@@ -43,17 +48,17 @@ export default function DashboardPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
           label="Collateral value"
-          value={isConnected ? formatUsd(pos.collateralValueUsd) : "—"}
-          hint="Marked to oracle"
+          value={isConnected ? collateralUsd == null ? "Unavailable" : formatUsd(collateralUsd) : "—"}
+          hint={isConnected && collateralUsd == null ? "Price unavailable for posted collateral" : collateral.estimated ? "Estimated from token prices" : "Based on latest prices"}
         />
         <MetricCard
           label="Total debt"
-          value={isConnected ? formatUsd(debt?.total ?? 0) : "—"}
+          value={isConnected ? `${formatAmount(debt?.total ?? 0)} USDC` : "—"}
           hint="Principal + interest"
         />
         <GlassCard>
           {isConnected ? (
-            <HealthFactorGauge hf={pos.healthFactor} />
+            health != null ? <HealthFactorGauge hf={health} /> : <p>Health factor unavailable</p>
           ) : (
             <>
               <p className="font-raj text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
@@ -65,8 +70,8 @@ export default function DashboardPage() {
         </GlassCard>
         <MetricCard
           label="Borrow available"
-          value={isConnected ? formatUsd(limit) : "—"}
-          hint="Against your vault"
+          value={isConnected ? limit == null ? "Unavailable" : formatUsd(limit) : "—"}
+          hint={isConnected && limit == null ? (state.borrowUnavailableReason?.[user] ?? "Pool could not quote this position") : "Against your vault"}
         />
         <MetricCard
           label="Your supply"
@@ -74,12 +79,37 @@ export default function DashboardPage() {
           hint="USDC earning yield"
         />
         <GlassCard>
-          <UtilizationBar bps={state.pool.utilizationBps} />
+          <UtilizationBar pool={state.pool} />
           <p className="mt-3 text-xs text-white/40">
-            Borrow APR {(BORROW_APR_BPS / 100).toFixed(2)}%
+            Borrow APR {(state.pool.interestRateBps / 100).toFixed(2)}%
           </p>
         </GlassCard>
       </div>
+
+      <GlassCard>
+        <h2 className="font-orbitron text-base tracking-wide">Assets</h2>
+        <table className="mt-4 w-full text-sm">
+          <thead className="text-white/50"><tr>
+            <th scope="col" className="pb-2 text-left">Asset</th>
+            <th scope="col" className="pb-2 text-right">Wallet balance</th>
+            <th scope="col" className="pb-2 text-right">Price</th>
+          </tr></thead>
+          <tbody>{state.assets.map(asset => {
+            const price = state.displayPrices?.find(p => p.asset === asset.asset) ?? state.prices.find(p => p.asset === asset.asset);
+            const balance = state.wallets[user]?.[asset.symbol];
+            return <tr key={asset.asset} className="border-t border-white/10">
+              <th scope="row" className="py-3 text-left">
+                <span className="inline-flex items-center gap-2"><AssetIcon symbol={asset.symbol} asset={asset.asset} size={24} />{asset.symbol}</span>
+              </th>
+              <td className="text-right tabular-nums">{!isConnected ? "Connect wallet" :
+                balance == null ? "Unavailable" : formatAmount(balance)}</td>
+              <td className="text-right tabular-nums">{price ? <>{formatUsd(price.price)}
+                <span className="block text-xs text-white/50">{price.offChain ? `${price.source} · Off-chain` : price.fresh ? "Updated" : "Stale"} · <RelativeTime at={price.timestamp} /></span>
+              </> : "Price unavailable"}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </GlassCard>
 
       {!isConnected ? (
         <EmptyState
@@ -117,11 +147,11 @@ export default function DashboardPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pos.collateral.map((c) => (
+                      {collateral.holdings.map((c) => (
                         <tr key={c.symbol} className="border-t border-white/8">
                           <td className="py-2">
                             <span className="inline-flex items-center gap-2">
-                              <AssetIcon symbol={c.symbol} size={28} />
+                              <AssetIcon symbol={c.symbol} asset={c.asset} size={28} />
                               {c.symbol}
                             </span>
                           </td>
@@ -129,7 +159,7 @@ export default function DashboardPage() {
                             {formatAmount(c.amount)}
                           </td>
                           <td className="py-2 text-right tabular-nums">
-                            {formatUsd(c.valueUsd)}
+                            {c.valueUsd != null ? formatUsd(c.valueUsd) : "—"}
                           </td>
                         </tr>
                       ))}
@@ -151,7 +181,7 @@ export default function DashboardPage() {
                   k="Interest"
                   v={formatUsd(debt?.accruedInterest ?? 0)}
                 />
-                <DebtRow k="APR" v={`${(BORROW_APR_BPS / 100).toFixed(2)}%`} />
+                <DebtRow k="APR" v={`${(state.pool.interestRateBps / 100).toFixed(2)}%`} />
                 <DebtRow k="Total owed" v={formatUsd(debt?.total ?? 0)} />
               </dl>
             </GlassCard>

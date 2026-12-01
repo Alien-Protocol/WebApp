@@ -19,11 +19,21 @@ function coingeckoConfig() {
   return { apiBase, apiKey, headerName };
 }
 
+function assetCoinIds(): Record<string, string> {
+  try {
+    const configured: unknown = JSON.parse(process.env.ASSET_COINGECKO_IDS || "{}");
+    if (!configured || typeof configured !== "object" || Array.isArray(configured)) return {};
+    return Object.fromEntries(Object.entries(configured).filter(([asset, id]) =>
+      /^C[A-Z2-7]{55}$/.test(asset) && typeof id === "string" && /^[a-z0-9-]+$/.test(id)));
+  } catch { return {}; }
+}
+
 /** One CoinGecko /coins/markets call → symbol → logo URL. */
 export async function fetchCoingeckoLogos(): Promise<AssetLogoMap> {
   const { apiBase, apiKey, headerName } = coingeckoConfig();
-  const ids = Object.values(COINGECKO_IDS).join(",");
-  const url = `${apiBase}/coins/markets?vs_currency=usd&ids=${ids}&per_page=${Object.keys(COINGECKO_IDS).length}`;
+  const assetIds = assetCoinIds();
+  const allIds = [...new Set([...Object.values(COINGECKO_IDS), ...Object.values(assetIds)])];
+  const url = `${apiBase}/coins/markets?vs_currency=usd&ids=${allIds.join(",")}&per_page=${allIds.length}`;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (apiKey) headers[headerName] = apiKey;
 
@@ -41,6 +51,10 @@ export async function fetchCoingeckoLogos(): Promise<AssetLogoMap> {
   for (const [symbol, id] of Object.entries(COINGECKO_IDS)) {
     const image = byId.get(id);
     if (image) logos[symbol] = image;
+  }
+  for (const [asset, id] of Object.entries(assetIds)) {
+    const image = byId.get(id);
+    if (image) logos[asset] = image;
   }
   return logos;
 }

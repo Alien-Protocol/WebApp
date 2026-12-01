@@ -1,5 +1,3 @@
-import { BPS_DENOM } from "@/lib/protocol/constants";
-
 export function truncateAddress(address: string, lead = 4, tail = 4): string {
   if (address.length <= lead + tail + 1) return address;
   return `${address.slice(0, lead)}…${address.slice(-tail)}`;
@@ -7,9 +5,9 @@ export function truncateAddress(address: string, lead = 4, tail = 4): string {
 
 export function formatUsd(
   value: number,
-  opts: { digits?: number; compact?: boolean } = {},
+  opts: { compact?: boolean } = {},
 ): string {
-  const { digits = 2, compact = false } = opts;
+  const { compact = false } = opts;
   if (compact && Math.abs(value) >= 1_000_000) {
     return `$${(value / 1_000_000).toLocaleString("en-US", {
       minimumFractionDigits: 2,
@@ -18,26 +16,29 @@ export function formatUsd(
   }
   if (compact && Math.abs(value) >= 1_000) {
     return `$${(value / 1_000).toLocaleString("en-US", {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     })}k`;
   }
+  if (value > 0 && value < 0.005) return "<$0.01";
+  if (value < 0 && value > -0.005) return ">-$0.01";
   return `$${value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   })}`;
 }
 
-export function formatAmount(value: number, digits = 2): string {
+export function formatAmount(value: number): string {
+  if (value > 0 && value < 0.005) return "<0.01";
+  if (value < 0 && value > -0.005) return ">-0.01";
   return value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
 }
 
 export function formatBps(bps: number): string {
-  const pct = bps / (BPS_DENOM / 100);
-  return `${pct.toFixed(2)}% · ${bps.toLocaleString("en-US")} bps`;
+  return bpsToPct(bps);
 }
 
 export function bpsToPct(bps: number, digits = 2): string {
@@ -45,7 +46,8 @@ export function bpsToPct(bps: number, digits = 2): string {
 }
 
 export function formatHf(hf: number | "inf"): string {
-  if (hf === "inf") return "∞";
+  if (hf === "inf") return "No debt";
+  if (!Number.isFinite(hf)) return "Unavailable";
   return hf.toFixed(2);
 }
 

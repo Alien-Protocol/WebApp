@@ -10,12 +10,6 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import {
-  ensureStellarKit,
-  KitEventType,
-  StellarWalletsKit,
-} from "@/lib/stellar/kit";
-import { adoptConnectedUser } from "@/lib/protocol/mock/store";
 import { protocol } from "@/lib/protocol";
 
 type WalletStatus = "disconnected" | "connecting" | "connected";
@@ -33,7 +27,7 @@ type WalletContextValue = {
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 function applyConnected(address: string) {
-  adoptConnectedUser(address);
+  protocol.setAccount(address);
 }
 
 export function WalletProvider({ children }: { children: ReactNode }) {
@@ -49,7 +43,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
     void (async () => {
       try {
-        await ensureStellarKit();
+        const { ensureStellarKit, KitEventType } = await import("@/lib/stellar/kit");
+        const StellarWalletsKit = await ensureStellarKit();
         if (cancelled) return;
 
         offState = StellarWalletsKit.on(KitEventType.STATE_UPDATED, (event) => {
@@ -59,6 +54,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             setAddress(next);
             setStatus("connected");
           } else {
+            protocol.setAccount(null);
             setAddress(null);
             setStatus("disconnected");
           }
@@ -72,6 +68,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         );
 
         offDisconnect = StellarWalletsKit.on(KitEventType.DISCONNECT, () => {
+          protocol.setAccount(null);
           setAddress(null);
           setWalletId(null);
           setStatus("disconnected");
@@ -103,7 +100,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const connect = useCallback(async () => {
     setStatus("connecting");
     try {
-      await ensureStellarKit();
+      const { ensureStellarKit } = await import("@/lib/stellar/kit");
+      const StellarWalletsKit = await ensureStellarKit();
       const { address: next } = await StellarWalletsKit.authModal();
       applyConnected(next);
       setAddress(next);
@@ -121,7 +119,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const disconnect = useCallback(async () => {
     try {
-      await ensureStellarKit();
+      const { ensureStellarKit } = await import("@/lib/stellar/kit");
+      const StellarWalletsKit = await ensureStellarKit();
       await StellarWalletsKit.disconnect();
     } catch {
       // still clear local session
@@ -135,7 +134,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const openProfile = useCallback(async () => {
     if (!address) return;
     try {
-      await ensureStellarKit();
+      const { ensureStellarKit } = await import("@/lib/stellar/kit");
+      const StellarWalletsKit = await ensureStellarKit();
       await StellarWalletsKit.profileModal();
     } catch (err) {
       const message =

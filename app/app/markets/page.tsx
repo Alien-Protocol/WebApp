@@ -51,13 +51,13 @@ export default function MarketsPage() {
                   Asset
                 </TableHead>
                 <TableHead className="px-3 py-4 font-raj text-[13px] uppercase tracking-wider text-white/45">
-                  Oracle
+                  Price
                 </TableHead>
                 <TableHead className="px-3 py-4 font-raj text-[13px] uppercase tracking-wider text-white/45">
-                  Max LTV
+                  Borrow up to
                 </TableHead>
                 <TableHead className="px-3 py-4 font-raj text-[13px] uppercase tracking-wider text-white/45">
-                  Liq. threshold
+                  Liquidation at
                 </TableHead>
                 <TableHead className="px-3 py-4 text-right font-raj text-[13px] uppercase tracking-wider text-white/45">
                   Posted / supplied
@@ -69,7 +69,7 @@ export default function MarketsPage() {
             </TableHeader>
             <TableBody>
               {state.assets.map((a) => {
-                const px = priceOf(a.symbol, state.prices);
+                const px = priceOf(a.symbol, state.displayPrices ?? []) ?? priceOf(a.symbol, state.prices);
                 const isUsdc = a.symbol === "USDC";
                 return (
                   <TableRow
@@ -79,7 +79,7 @@ export default function MarketsPage() {
                   >
                     <TableCell className="px-5 py-4">
                       <span className="inline-flex items-center gap-3">
-                        <AssetIcon symbol={a.symbol} size={40} />
+                        <AssetIcon symbol={a.symbol} asset={a.asset} size={40} />
                         <span>
                           <span className="block text-[15px] font-semibold">
                             {a.symbol}
@@ -90,20 +90,13 @@ export default function MarketsPage() {
                     </TableCell>
                     <TableCell className="px-3 py-4">
                       <div className="text-[15px] tabular-nums">
-                        {formatUsd(px?.price ?? 0, {
-                          digits:
-                            a.symbol === "tBILL" ||
-                            a.symbol === "USDC" ||
-                            a.symbol === "tINV"
-                              ? 3
-                              : 2,
-                        })}
+                        {px ? formatUsd(px.price) : "—"}
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-sm">
                         <span className="text-white/40">
                           {px ? <RelativeTime at={px.timestamp} /> : "—"}
                         </span>
-                        <FreshBadge fresh={Boolean(px?.fresh)} />
+                        {px?.offChain ? `${px.source} · Off-chain` : px ? <FreshBadge fresh={px.fresh} /> : "No price"}
                       </div>
                     </TableCell>
                     <TableCell className="px-3 py-3">
@@ -123,7 +116,7 @@ export default function MarketsPage() {
                     <TableCell className="px-3 py-4 text-right tabular-nums">
                       {isUsdc
                         ? formatUsd(state.pool.totalSupply)
-                        : formatUsd(
+                        : !px ? "—" : formatUsd(
                             state.analytics.collateralPosted[a.symbol] ?? 0,
                           )}
                     </TableCell>
@@ -177,19 +170,19 @@ function AssetDrawer({
   const state = useProtocolState();
   if (!asset) return null;
 
-  const px = priceOf(asset.symbol, state.prices);
+  const px = priceOf(asset.symbol, state.displayPrices ?? []) ?? priceOf(asset.symbol, state.prices);
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
       <SheetContent
         side="right"
-        className="w-full max-w-md border-white/15 bg-black p-6"
+        className="w-full max-w-md p-6"
         showCloseButton={false}
       >
         <SheetHeader className="p-0 text-left">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
-              <AssetIcon symbol={asset.symbol} size={44} />
+              <AssetIcon symbol={asset.symbol} asset={asset.asset} size={44} />
               <div>
                 <SheetTitle className="font-orbitron text-lg">
                   {asset.symbol}
@@ -206,7 +199,7 @@ function AssetDrawer({
         <dl className="mt-6 space-y-2 text-sm">
           <Row k="Type" v={asset.type} />
           <Row
-            k="Max LTV"
+            k="Borrow up to"
             v={
               asset.symbol === "USDC"
                 ? "n/a"
@@ -221,8 +214,8 @@ function AssetDrawer({
                 : `${(asset.liquidationThresholdBps / 100).toFixed(0)}%`
             }
           />
-          <Row k="Price" v={formatUsd(px?.price ?? 0, { digits: 3 })} />
-          <Row k="Oracle" v={px?.fresh ? "Live" : "Stale"} />
+          <Row k="Price" v={px ? formatUsd(px.price) : "Unavailable"} />
+          <Row k="Price source" v={!px ? "Unavailable" : px.offChain ? px.source ?? "External feed" : px.fresh ? "Live" : "Stale"} />
         </dl>
 
         <div className="mt-6 flex flex-col gap-2">

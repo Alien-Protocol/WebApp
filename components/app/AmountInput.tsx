@@ -2,7 +2,7 @@
 
 import { AssetIcon } from "@/components/app/AssetIcon";
 import { Button } from "@/components/ui/button";
-import { formatUsd } from "@/lib/format";
+import { formatAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function AmountInput({
@@ -12,6 +12,7 @@ export function AmountInput({
   usdPrice,
   disabled,
   symbol,
+  asset,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -19,13 +20,14 @@ export function AmountInput({
   usdPrice?: number;
   disabled?: boolean;
   symbol: string;
+  asset?: string;
 }) {
   const n = Number(value.replace(/,/g, "")) || 0;
   const usd = usdPrice != null ? n * usdPrice : undefined;
   return (
     <div
       className={cn(
-        "border border-white/25 bg-black p-3",
+        "border border-white/30 bg-black p-3",
         disabled && "opacity-50",
       )}
     >
@@ -39,7 +41,7 @@ export function AmountInput({
           className="w-full bg-transparent font-exo text-2xl font-semibold tabular-nums text-white outline-none placeholder:text-white/25"
         />
         <span className="inline-flex shrink-0 items-center gap-2 border border-white/20 bg-white/5 px-2.5 py-1">
-          <AssetIcon symbol={symbol} size={22} />
+          <AssetIcon symbol={symbol} asset={asset} size={22} />
           <span className="font-orbitron text-[12px] font-semibold uppercase tracking-wider text-white">
             {symbol}
           </span>
@@ -52,13 +54,13 @@ export function AmountInput({
         <span className="flex items-center gap-2">
           {max != null ? (
             <>
-              <span className="tabular-nums">Bal {max.toLocaleString()}</span>
+              <span className="tabular-nums">Bal {formatAmount(max)}</span>
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
                 disabled={disabled}
-                onClick={() => onChange(String(max))}
+                onClick={() => onChange(max.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }))}
               >
                 Max
               </Button>

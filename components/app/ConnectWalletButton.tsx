@@ -28,7 +28,7 @@ export function ConnectWalletButton({
     openProfile,
     isConnected,
   } = useWallet();
-  const { wallets } = useProtocolState();
+  const { wallets, assets } = useProtocolState();
   const bal = address ? (wallets[address] ?? {}) : {};
 
   if (!isConnected || !address) {
@@ -83,14 +83,14 @@ export function ConnectWalletButton({
         <DropdownMenuSeparator className="my-3 bg-white/15" />
         <div className="space-y-2 font-exo text-sm tabular-nums text-white/80">
           <p className="flex items-center gap-2">
-            <AssetIcon symbol="USDC" size={20} /> {formatAmount(bal.USDC ?? 0)}{" "}
+            <AssetIcon symbol="USDC" asset={assets.find(a => a.symbol === "USDC")?.asset} size={20} /> {formatAmount(bal.USDC ?? 0)}{" "}
             USDC
           </p>
           <p className="flex items-center gap-2">
-            <AssetIcon symbol="XLM" size={20} /> {formatAmount(bal.XLM ?? 0)} XLM
+            <AssetIcon symbol="XLM" asset={assets.find(a => a.symbol === "XLM")?.asset} size={20} /> {formatAmount(bal.XLM ?? 0)} XLM
           </p>
           <p className="flex items-center gap-2">
-            <AssetIcon symbol="tBILL" size={20} />{" "}
+            <AssetIcon symbol="tBILL" asset={assets.find(a => a.symbol === "tBILL")?.asset} size={20} />{" "}
             {formatAmount(bal.tBILL ?? 0)} tBILL
           </p>
         </div>

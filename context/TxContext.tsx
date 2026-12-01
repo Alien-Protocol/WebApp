@@ -10,7 +10,6 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { appConfig } from "@/lib/config";
-import { fakeTxHash } from "@/lib/format";
 import { ProtocolError } from "@/lib/protocol/errors";
 
 export type TxPhase = "idle" | "signing" | "pending" | "success" | "error";
@@ -90,11 +89,15 @@ export function TxProvider({ children }: { children: ReactNode }) {
       return new Promise<boolean>((resolve) => {
         pendingResolver = async () => {
           setPhase("signing");
-          await new Promise((r) => setTimeout(r, 650));
-          setPhase("pending");
+          pendingResolver = null;
+          const submitted = (event: Event) => {
+            setTxHash((event as CustomEvent<string>).detail);
+            setPhase("pending");
+          };
+          window.addEventListener("protocol-submitted", submitted);
           try {
             const result = await fn();
-            const hash = result?.txHash ?? fakeTxHash(req.title + Date.now());
+            const hash = result?.txHash ?? null;
             setTxHash(hash);
             setPhase("success");
             if (successToast) pushToast(successToast, "success");
@@ -110,6 +113,8 @@ export function TxProvider({ children }: { children: ReactNode }) {
             setPhase("error");
             pushToast(message, "error");
             resolve(false);
+          } finally {
+            window.removeEventListener("protocol-submitted", submitted);
           }
         };
         cancelResolver = () => {

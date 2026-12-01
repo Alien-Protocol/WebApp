@@ -12,7 +12,7 @@ import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
 import { formatUsd, parseAmount } from "@/lib/format";
-import { ADDRESSES, BORROW_APR_BPS } from "@/lib/protocol/constants";
+import { ADDRESSES } from "@/lib/protocol/constants";
 import { supplierApyPct } from "@/lib/protocol/math";
 import { pool } from "@/lib/protocol";
 import { useState } from "react";
@@ -25,11 +25,11 @@ export default function LendPage() {
   const [amount, setAmount] = useState("");
   const n = parseAmount(amount);
   const supplied = state.supplies[user] ?? 0;
-  const wallet = state.wallets[user]?.USDC ?? 0;
+  const wallet = state.wallets[user]?.USDC;
   const cap = Math.min(supplied, state.pool.availableLiquidity);
   const supplyPaused = state.pause.pool.supply;
   const withdrawPaused = state.pause.pool.withdrawLiquidity;
-  const apy = supplierApyPct(state.pool.utilizationBps, BORROW_APR_BPS);
+  const apy = supplierApyPct(state.pool.utilizationBps, state.pool.interestRateBps);
 
   return (
     <div className="space-y-6">
@@ -48,7 +48,7 @@ export default function LendPage() {
           accent="cyan"
         />
         <GlassCard>
-          <UtilizationBar bps={state.pool.utilizationBps} />
+          <UtilizationBar pool={state.pool} />
         </GlassCard>
       </div>
 
@@ -74,6 +74,7 @@ export default function LendPage() {
                 ) : null}
                 <AmountInput
                   symbol="USDC"
+                  asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                   value={amount}
                   onChange={setAmount}
                   max={wallet}
@@ -82,15 +83,15 @@ export default function LendPage() {
                 />
                 <Button
                   type="button"
-                  disabled={supplyPaused || n <= 0 || n > wallet}
+                  disabled={supplyPaused || n <= 0 || wallet == null || n > wallet}
                   onClick={() =>
                     execute(
                       {
                         title: "Supply",
-                        detail: `Supply ${n} USDC to the lending pool.`,
+                        detail: `Supply ${amount} USDC to the lending pool.`,
                       },
-                      () => pool.supply(user, n),
-                      `Supplied ${n} USDC`,
+                      () => pool.supply(user, amount),
+                      `Supplied ${amount} USDC`,
                     )
                   }
                 >
@@ -105,6 +106,7 @@ export default function LendPage() {
                 ) : null}
                 <AmountInput
                   symbol="USDC"
+                  asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                   value={amount}
                   onChange={setAmount}
                   max={cap}
@@ -122,10 +124,10 @@ export default function LendPage() {
                     execute(
                       {
                         title: "Withdraw liquidity",
-                        detail: `Withdraw ${n} USDC from pool liquidity.`,
+                        detail: `Withdraw ${amount} USDC from pool liquidity.`,
                       },
-                      () => pool.withdrawLiquidity(user, n),
-                      `Withdrew ${n} USDC liquidity`,
+                      () => pool.withdrawLiquidity(user, amount),
+                      `Withdrew ${amount} USDC liquidity`,
                     )
                   }
                 >
@@ -142,7 +144,7 @@ export default function LendPage() {
             </p>
             <p className="mt-4 text-sm leading-relaxed text-white/50">
               Estimated supplier APY {apy.toFixed(2)}% · borrower APR{" "}
-              {(BORROW_APR_BPS / 100).toFixed(2)}%.
+              {(state.pool.interestRateBps / 100).toFixed(2)}%.
             </p>
           </GlassCard>
         </div>

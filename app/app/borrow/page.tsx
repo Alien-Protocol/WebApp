@@ -11,8 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
-import { formatUsd, parseAmount } from "@/lib/format";
-import { ADDRESSES, BORROW_APR_BPS } from "@/lib/protocol/constants";
+import { formatAmount, formatUsd, parseAmount } from "@/lib/format";
+import { ADDRESSES } from "@/lib/protocol/constants";
 import {
   borrowLimitRemaining,
   ltvPct,
@@ -35,16 +35,16 @@ export default function BorrowPage() {
   const n = parseAmount(amount);
   const pos = derivePosition(user, state);
   const debt = state.debts[user];
-  const limit = borrowLimitRemaining(pos.collateral, state.assets, debt?.total ?? 0);
+  const limit = state.borrowAvailable ? state.borrowAvailable[user] : borrowLimitRemaining(pos.collateral, state.assets, debt?.total ?? 0);
   const weighted = weightedLiqUsd(pos.collateral, state.assets);
   const borrowPaused = state.pause.pool.borrow || state.pause.vault.borrow;
   const repayPaused = state.pause.pool.repay;
   const staleForUser = pos.collateral.some((c) => {
     const p = priceOf(c.symbol, state.prices);
-    return p && !p.fresh;
+    return !p?.fresh;
   });
   const usdcStale = priceOf("USDC", state.prices)?.fresh === false;
-  const oracleBlocked = staleForUser || usdcStale || state.oraclePaused;
+  const oracleBlocked = limit == null || staleForUser || usdcStale || state.oraclePaused;
   const nextBorrowHf = previewHfAfterBorrow(weighted, debt?.total ?? 0, n);
   const nextLtv = ltvPct(pos.collateralValueUsd, (debt?.total ?? 0) + n);
   const repaySplit = debt
@@ -71,11 +71,11 @@ export default function BorrowPage() {
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Available to borrow" value={formatUsd(limit)} />
-        <MetricCard label="Your debt" value={formatUsd(debt?.total ?? 0)} />
+        <MetricCard label="Available to borrow" value={limit == null ? "Unavailable" : formatUsd(limit)} hint={state.borrowUnavailableReason?.[user]} />
+        <MetricCard label="Your debt" value={`${formatAmount(debt?.total ?? 0)} USDC`} />
         <MetricCard
           label="APR"
-          value={`${(BORROW_APR_BPS / 100).toFixed(2)}%`}
+          value={`${(state.pool.interestRateBps / 100).toFixed(2)}%`}
         />
       </div>
 
@@ -95,39 +95,40 @@ export default function BorrowPage() {
               ) : null}
               {oracleBlocked ? (
                 <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  Oracle feed stale — borrow disabled until prices are fresh.
+                  {staleForUser || usdcStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote."}
                 </p>
               ) : null}
               <AmountInput
                 symbol="USDC"
+                asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                 value={amount}
                 onChange={setAmount}
-                max={limit}
+                max={limit ?? undefined}
                 usdPrice={1}
                 disabled={borrowPaused || oracleBlocked}
               />
               <PreviewPanel
                 rows={[
-                  { label: "Health factor", before: hfText(pos.healthFactor), after: hfText(nextBorrowHf) },
+                  { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextBorrowHf) },
                   {
-                    label: "LTV",
-                    before: `${ltvPct(pos.collateralValueUsd, debt?.total ?? 0).toFixed(1)}%`,
-                    after: `${nextLtv.toFixed(1)}%`,
+                    label: "Debt vs. collateral",
+                    before: staleForUser ? "—" : `${ltvPct(pos.collateralValueUsd, debt?.total ?? 0).toFixed(1)}%`,
+                    after: staleForUser ? "—" : `${nextLtv.toFixed(1)}%`,
                   },
                   { label: "Debt", before: usdText(debt?.total ?? 0), after: usdText((debt?.total ?? 0) + n) },
                 ]}
               />
               <Button
                 type="button"
-                disabled={borrowPaused || oracleBlocked || n <= 0 || n > limit}
+                disabled={borrowPaused || oracleBlocked || n <= 0 || limit == null || n > limit}
                 onClick={() =>
                   execute(
                     {
                       title: "Borrow",
-                      detail: `Borrow ${n} USDC against vault collateral.`,
+                      detail: `Borrow ${amount} USDC against your collateral.`,
                     },
-                    () => pool.borrow(user, "USDC", n),
-                    `Borrowed ${n} USDC`,
+                    () => pool.borrow(user, "USDC", amount),
+                    `Borrowed ${amount} USDC`,
                   )
                 }
               >
@@ -137,7 +138,7 @@ export default function BorrowPage() {
             <GlassCard>
               <h2 className="font-orbitron text-base tracking-wide">How it works</h2>
               <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-white/55">
-                <li>Borrow limit is based on your collateral and max LTV.</li>
+                <li>Your borrow limit depends on the value of your collateral.</li>
                 <li>Interest accrues continuously at a fixed APR.</li>
                 <li>Keep your health factor above 1.00 to stay safe.</li>
               </ul>
@@ -158,6 +159,7 @@ export default function BorrowPage() {
             </p>
             <AmountInput
               symbol="USDC"
+              asset={state.assets.find(a => a.symbol === "USDC")?.asset}
               value={amount}
               onChange={setAmount}
               max={Math.min(debt?.total ?? 0, state.wallets[user]?.USDC ?? 0)}
@@ -171,7 +173,7 @@ export default function BorrowPage() {
             </p>
             <PreviewPanel
               rows={[
-                { label: "Health factor", before: hfText(pos.healthFactor), after: hfText(nextRepayHf) },
+                { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextRepayHf) },
                 {
                   label: "Debt",
                   before: usdText(debt?.total ?? 0),
@@ -186,10 +188,10 @@ export default function BorrowPage() {
                 execute(
                   {
                     title: "Repay",
-                    detail: `Repay ${n} USDC.`,
+                    detail: `Repay ${amount} USDC.`,
                   },
-                  () => pool.repay(user, n),
-                  `Repaid ${n} USDC`,
+                  () => pool.repay(user, amount),
+                  `Repaid ${amount} USDC`,
                 )
               }
             >

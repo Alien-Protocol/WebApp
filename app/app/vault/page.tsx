@@ -15,9 +15,9 @@ import { useProtocolState } from "@/hooks/useProtocol";
 import { formatAmount, formatUsd, parseAmount } from "@/lib/format";
 import { ADDRESSES, MIN_COLLATERAL_RATIO } from "@/lib/protocol/constants";
 import { isWithdrawalSafeCalc, priceOf } from "@/lib/protocol/math";
-import { derivePosition } from "@/lib/protocol/selectors";
+import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
 import { vault } from "@/lib/protocol";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 export default function VaultPage() {
   const { isConnected, address } = useWallet();
@@ -27,29 +27,25 @@ export default function VaultPage() {
   const supported = state.assets.filter(
     (a) => a.supported && a.symbol !== "USDC",
   );
-  const [symbol, setSymbol] = useState(supported[0]?.symbol ?? "tBILL");
+  const [selected, setSymbol] = useState("");
+  const selectedAsset = supported.find(a => a.symbol === selected) ?? supported[0];
+  const symbol = selectedAsset?.symbol ?? "";
   const [amount, setAmount] = useState("");
   const pos = derivePosition(user, state);
-  const px = priceOf(symbol, state.prices)?.price ?? 0;
+  const px = priceOf(symbol, state.prices)?.price;
   const n = parseAmount(amount);
-  const walletBal = state.wallets[user]?.[symbol] ?? 0;
+  const walletBal = state.wallets[user]?.[symbol];
   const held = state.holdings[user]?.[symbol] ?? 0;
   const debt = state.debts[user]?.total ?? 0;
+  const priced = pos.collateral.every(c => priceOf(c.symbol, state.prices));
+  const risk = state.vaultRisk?.[user];
+  const collateral = collateralDisplay(pos, state);
+  const collateralUsd = collateral.totalUsd;
+  const health = risk ? risk.healthFactor : priced || !state.debts[user]?.total ? pos.healthFactor : null;
   const depositPaused = state.pause.vault.deposit;
   const withdrawPaused = state.pause.vault.withdraw;
 
-  const safe = useMemo(
-    () =>
-      isWithdrawalSafeCalc(
-        state.holdings[user] ?? {},
-        symbol,
-        n,
-        debt,
-        state.prices,
-        state.assets,
-      ),
-    [state, user, symbol, n, debt],
-  );
+  const safe = isWithdrawalSafeCalc(state.holdings[user] ?? {}, symbol, n, debt, state.prices, state.assets);
 
   if (!isConnected) {
     return (
@@ -85,7 +81,7 @@ export default function VaultPage() {
                   setSymbol(e.target.value);
                   setAmount("");
                 }}
-                className="mt-1 w-full border border-white/25 bg-black px-3 py-2 font-exo text-white outline-none"
+                className="mt-1 w-full border border-white/30 bg-black px-3 py-2 font-exo text-white outline-none"
               >
                 {supported.map((a) => (
                   <option key={a.symbol} value={a.symbol}>
@@ -103,6 +99,7 @@ export default function VaultPage() {
               ) : null}
               <AmountInput
                 symbol={symbol}
+                asset={selectedAsset?.asset}
                 value={amount}
                 onChange={setAmount}
                 max={walletBal}
@@ -110,19 +107,19 @@ export default function VaultPage() {
                 disabled={depositPaused}
               />
               <p className="text-xs text-white/40">
-                USD preview {formatUsd(n * px)} from mock oracle.
+                {px == null ? "Price unavailable" : `Estimated value: ${formatUsd(n * px)}`}
               </p>
               <Button
                 type="button"
-                disabled={depositPaused || n <= 0 || n > walletBal}
+                disabled={depositPaused || n <= 0 || walletBal == null || n > walletBal}
                 onClick={() =>
                   execute(
                     {
                       title: "Deposit",
-                      detail: `Deposit ${n} ${symbol} into the collateral vault.`,
+                      detail: `Deposit ${amount} ${symbol} into the collateral vault.`,
                     },
-                    () => vault.deposit(user, symbol, n),
-                    `Deposited ${n} ${symbol}`,
+                    () => vault.deposit(user, symbol, amount),
+                    `Deposited ${amount} ${symbol}`,
                   )
                 }
               >
@@ -141,6 +138,7 @@ export default function VaultPage() {
               </p>
               <AmountInput
                 symbol={symbol}
+                asset={selectedAsset?.asset}
                 value={amount}
                 onChange={setAmount}
                 max={held}
@@ -160,10 +158,10 @@ export default function VaultPage() {
                   execute(
                     {
                       title: "Withdraw",
-                      detail: `Withdraw ${n} ${symbol} from the collateral vault.`,
+                      detail: `Withdraw ${amount} ${symbol} from the collateral vault.`,
                     },
-                    () => vault.withdraw(user, symbol, n),
-                    `Withdrew ${n} ${symbol}`,
+                    () => vault.withdraw(user, symbol, amount),
+                    `Withdrew ${amount} ${symbol}`,
                   )
                 }
               >
@@ -176,20 +174,20 @@ export default function VaultPage() {
 
       <GlassCard className="h-fit space-y-4 lg:sticky lg:top-28">
         <h2 className="font-orbitron text-base tracking-wide">Position summary</h2>
-        <HealthFactorGauge hf={pos.healthFactor} size={112} />
+        {health != null ? <HealthFactorGauge hf={health} size={112} /> : <p>Health factor unavailable</p>}
         <p className="text-sm text-white/50">
-          Collateral {formatUsd(pos.collateralValueUsd)}
+          {collateral.estimated ? "Estimated collateral" : "Collateral"} {collateralUsd != null ? formatUsd(collateralUsd) : "valuation unavailable"}
         </p>
         <ul className="space-y-2 text-sm">
           {pos.collateral.length ? (
-            pos.collateral.map((c) => (
+            collateral.holdings.map((c) => (
               <li key={c.symbol} className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-2">
-                  <AssetIcon symbol={c.symbol} size={32} />
+                  <AssetIcon symbol={c.symbol} asset={c.asset} size={32} />
                   {c.symbol}
                 </span>
                 <span className="tabular-nums">
-                  {formatAmount(c.amount)} · {formatUsd(c.valueUsd)}
+                  {formatAmount(c.amount)} · {c.valueUsd != null ? formatUsd(c.valueUsd) : "Price unavailable"}
                 </span>
               </li>
             ))
@@ -198,7 +196,7 @@ export default function VaultPage() {
           )}
         </ul>
         <p className="text-xs text-white/35">
-          Max LTV {(pos.maxLtvBps / 100).toFixed(0)}% · liquidation at{" "}
+          Borrow up to {(pos.maxLtvBps / 100).toFixed(0)}% of collateral value · liquidation at{" "}
           {(pos.liquidationThresholdBps / 100).toFixed(0)}%
         </p>
       </GlassCard>

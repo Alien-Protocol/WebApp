@@ -8,7 +8,7 @@ export function PreviewPanel({
   rows: { label: string; before: ReactNode; after: ReactNode }[];
 }) {
   return (
-    <div className="border border-white/20 bg-black p-4">
+    <div className="border border-white/25 bg-white/[0.03] p-4">
       <p className="font-orbitron text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
         Preview
       </p>
@@ -33,7 +33,7 @@ export function PreviewPanel({
 }
 
 export function hfText(hf: number | "inf") {
-  return `${formatHf(hf)} · ${healthLabel(hf)}`;
+  return hf === "inf" ? "No debt" : `${formatHf(hf)} · ${healthLabel(hf)}`;
 }
 
 export function usdText(n: number) {

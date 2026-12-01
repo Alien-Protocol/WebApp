@@ -24,7 +24,7 @@ const ALIEN_THEME = {
   "font-family": "var(--font-exo), ui-sans-serif, system-ui, sans-serif",
 };
 
-function resolveNetwork(): Networks {
+export function walletNetwork(): Networks {
   return appConfig.stellarNetwork === "public"
     ? Networks.PUBLIC
     : Networks.TESTNET;
@@ -75,7 +75,7 @@ export async function ensureStellarKit(): Promise<typeof StellarWalletsKit> {
     const modules = await buildModules();
     StellarWalletsKit.init({
       modules,
-      network: resolveNetwork(),
+      network: walletNetwork(),
       theme: ALIEN_THEME,
       authModal: {
         hideUnsupportedWallets: false,

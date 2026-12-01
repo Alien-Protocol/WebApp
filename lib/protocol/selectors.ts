@@ -35,6 +35,20 @@ export function derivePosition(
   };
 }
 
+export function collateralDisplay(position: Position, snapshot: ProtocolSnapshot) {
+  const vaultValue = snapshot.vaultRisk?.[position.user]?.collateralUsd;
+  const holdings = position.collateral.map(holding => {
+    const quote = snapshot.prices.find(usableQuote) ?? snapshot.displayPrices?.find(usableQuote);
+    function usableQuote(price: ProtocolSnapshot["prices"][number]) {
+      return price.asset === holding.asset && price.fresh && Number.isFinite(price.price) && price.price > 0;
+    }
+    return { ...holding, valueUsd: quote ? holding.amount * quote.price : null };
+  });
+  const estimate = holdings.reduce<number | null>((total, holding) =>
+    total === null || holding.valueUsd === null ? null : total + holding.valueUsd, 0);
+  return { holdings, totalUsd: vaultValue ?? estimate, estimated: vaultValue == null && holdings.length > 0 && estimate !== null };
+}
+
 export function listUsers(snapshot: ProtocolSnapshot): string[] {
   return [
     ...new Set([

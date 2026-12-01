@@ -1,41 +1,25 @@
 "use client";
 
 import { appConfig } from "@/lib/config";
-import type { ProtocolClient } from "@/lib/protocol/client";
-import { createHttpClient } from "@/lib/protocol/http/adapter";
-import { createMockClient } from "@/lib/protocol/mock/adapter";
+import { createHttpClient } from "./http/adapter";
+import { createMockClient } from "./mock/adapter";
+import { adoptConnectedUser } from "./mock/store";
 
-function createProtocolClient(): ProtocolClient {
-  if (appConfig.dataSource !== "http") {
-    return createMockClient();
-  }
-  if (!appConfig.apiBaseUrl) {
-    console.warn(
-      "[protocol] NEXT_PUBLIC_DATA_SOURCE=http but NEXT_PUBLIC_API_BASE_URL is empty; using mock client",
-    );
-    return createMockClient();
-  }
-  return createHttpClient({
-    baseUrl: appConfig.apiBaseUrl,
-    timeoutMs: appConfig.requestTimeoutMs,
-    pollIntervalMs: appConfig.pollIntervalMs,
-  });
+function demoClient() {
+  const mock = createMockClient();
+  return { ...mock, setAccount(user: string | null) { if (user) adoptConnectedUser(user); },
+    vault: {
+      deposit: (u: string, s: string, a: string) => mock.vault.deposit(u, s, Number(a)),
+      withdraw: (u: string, s: string, a: string) => mock.vault.withdraw(u, s, Number(a)),
+    },
+    pool: {
+      supply: (u: string, a: string) => mock.pool.supply(u, Number(a)),
+      withdrawLiquidity: (u: string, a: string) => mock.pool.withdrawLiquidity(u, Number(a)),
+      borrow: (u: string, s: "USDC", a: string) => mock.pool.borrow(u, s, Number(a)),
+      repay: (u: string, a: string) => mock.pool.repay(u, Number(a)),
+    },
+  };
 }
 
-export const protocol = createProtocolClient();
-export const vault = protocol.vault;
-export const pool = protocol.pool;
-export const oracle = protocol.oracle;
-export const engine = protocol.engine;
-export const admin = protocol.admin;
-
-export type { ProtocolClient } from "@/lib/protocol/client";
-export { ProtocolError, isProtocolError } from "@/lib/protocol/errors";
-export type {
-  AssetConfig,
-  Debt,
-  PoolPauseKey,
-  Position,
-  ProtocolSnapshot,
-  VaultPauseKey,
-} from "@/lib/protocol/types";
+export const protocol = appConfig.dataSource === "mock" ? demoClient() : createHttpClient();
+export const { vault, pool } = protocol;
