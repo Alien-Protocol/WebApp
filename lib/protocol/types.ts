@@ -1,8 +1,6 @@
 export type Address = string;
 
 export type PriceData = {
-  source?: "RedStone" | "Reflector";
-  offChain?: boolean;
   asset: Address;
   symbol: string;
   price: number;
@@ -138,7 +136,6 @@ export type ProtocolAnalytics = {
 /** Read model the UI renders. Both mock and HTTP adapters must return this shape. */
 export type ProtocolSnapshot = {
   loadError?: string;
-  displayPrices?: PriceData[];
   vaultRisk?: Record<string, { collateralUsd: number | null; healthFactor: number | "inf" | null }>;
   borrowUnavailableReason?: Record<string, string>;
   borrowAvailable?: Record<string, number | null>;

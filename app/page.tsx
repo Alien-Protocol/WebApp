@@ -39,7 +39,6 @@ const SOCIALS = [
 const FOOTER_LINKS = {
   links: [
     { href: "/app", label: "Launch App", external: false },
-    { href: "/app/markets", label: "Markets", external: false },
     { href: "/app/vault", label: "Vault", external: false },
     { href: "/app/borrow", label: "Borrow", external: false },
   ],
@@ -158,7 +157,7 @@ export default function Home() {
             height={40}
             className="block size-8 shrink-0 mix-blend-screen sm:size-10"
           />
-          <span className="shimmer-text truncate font-orbitron text-[12px] font-extrabold tracking-[0.14em] uppercase sm:text-[15px] sm:tracking-[0.22em] lg:text-[17px]">
+          <span className="shimmer-text truncate font-orbitron text-[12px] font-extrabold tracking-[0.14em] uppercase sm:text-sm sm:tracking-[0.22em] lg:text-base">
             Alien Protocol
           </span>
         </div>
@@ -195,7 +194,7 @@ export default function Home() {
         </p>
 
         <div
-          className={`fade-up network-pill mb-9 gap-3.5 px-5 py-2.5 text-[15px] tracking-[0.28em] sm:px-[30px] sm:py-3.5 sm:text-xl sm:tracking-[0.4em] lg:px-11 lg:py-4 lg:text-[26px] lg:tracking-[0.48em] ${visible ? "visible" : ""}`}
+          className={`fade-up network-pill mb-9 gap-3.5 px-5 py-2.5 text-[15px] tracking-[0.28em] sm:px-[30px] sm:py-3.5 sm:text-lg sm:tracking-[0.4em] lg:px-11 lg:py-4 lg:text-[22px] lg:tracking-[0.48em] ${visible ? "visible" : ""}`}
           style={{
             animationDelay: "0.28s",
             animation: visible
@@ -214,7 +213,7 @@ export default function Home() {
         </div>
 
         <div
-          className={`fade-up font-exo mb-11 flex min-h-[52px] max-w-[310px] items-center justify-center text-[13px] leading-[1.85] font-medium tracking-[0.04em] text-white/78 sm:min-h-[58px] sm:max-w-[430px] sm:text-base lg:min-h-16 lg:max-w-[540px] lg:text-lg ${visible ? "visible" : ""}`}
+          className={`fade-up font-exo mb-11 flex min-h-[52px] max-w-[310px] items-center justify-center text-[13px] leading-[1.85] font-medium tracking-[0.04em] text-white/78 sm:min-h-[58px] sm:max-w-[430px] sm:text-sm lg:min-h-16 lg:max-w-[540px] lg:text-base ${visible ? "visible" : ""}`}
           style={{ animationDelay: "0.42s" }}
         >
           <span>{typed}</span>
@@ -228,7 +227,7 @@ export default function Home() {
           >
             <form
               onSubmit={handleSubmit}
-              className="flex w-full flex-col border border-white/32 sm:h-14 sm:flex-row sm:items-stretch"
+              className="edge-surface flex w-full flex-col border border-white/32 sm:h-14 sm:flex-row sm:items-stretch"
             >
               <Input
                 type="email"

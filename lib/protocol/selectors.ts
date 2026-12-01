@@ -38,7 +38,7 @@ export function derivePosition(
 export function collateralDisplay(position: Position, snapshot: ProtocolSnapshot) {
   const vaultValue = snapshot.vaultRisk?.[position.user]?.collateralUsd;
   const holdings = position.collateral.map(holding => {
-    const quote = snapshot.prices.find(usableQuote) ?? snapshot.displayPrices?.find(usableQuote);
+    const quote = snapshot.prices.find(usableQuote);
     function usableQuote(price: ProtocolSnapshot["prices"][number]) {
       return price.asset === holding.asset && price.fresh && Number.isFinite(price.price) && price.price > 0;
     }

@@ -154,10 +154,43 @@ test("an unavailable oracle leaves debt and wallet balances readable", async () 
   assert.equal(state.debts[user].total, 0.0000004);
   assert.equal(state.borrowAvailable[user], null);
   assert.equal(state.wallets[user].USDC, 0.125);
+  assert.deepEqual(state.prices, []);
   assert.equal(state.debts[user].totalRaw, "4");
   assert.deepEqual(state.vaultRisk[user], { collateralUsd: null, healthFactor: null });
   limit = "1000000";
   assert.equal((await loadSnapshot(fixture, user)).borrowAvailable[user], 0.0999996);
+});
+
+test("snapshot reads the USDC price from the contract oracle", async () => {
+  const { loadSnapshot } = await import("../lib/stellar/server/snapshot");
+  const usdc = StrKey.encodeContract(Buffer.alloc(32, 2));
+  const called = [];
+  const fixture = {
+    networkPassphrase: Networks.TESTNET, collateralIds: [],
+    connection: { async simulateTransaction(tx) {
+      const method = tx.operations[0].func.invokeContract.functionName.toString();
+      const values = { symbol: "USDC", name: "USD Coin", decimals: 7 };
+      return { _parsed: true, transactionData: new SorobanDataBuilder(),
+        result: { retval: method === "decimals" ? xdr.ScVal.scvU32(7) : nativeToScVal(values[method]) } };
+    } },
+    async read(_contract, method, args) {
+      if (method === "get_price" || method === "is_price_fresh") called.push([method, args.asset]);
+      return {
+        get_borrow_asset: usdc, get_all_positions: [], get_total_supply: "0", get_total_borrowed: "0",
+        get_available_liquidity: "0", get_utilization_bps: 0, get_interest_rate_bps: 0,
+        get_staleness_threshold: "60", is_supported_asset: true,
+        get_asset_config: { token_decimals: 7, oracle_price_decimals: 6,
+          max_ltv_bps: 0, liquidation_threshold_bps: 0 },
+        get_price: { price: "1000000", timestamp: "100", write_timestamp: "101" },
+        is_price_fresh: true, is_operation_paused: false,
+      }[method];
+    },
+  };
+  const state = await loadSnapshot(fixture, null);
+  assert.deepEqual(called, [["get_price", usdc], ["is_price_fresh", usdc]]);
+  assert.equal(state.prices[0].price, 1);
+  assert.equal(state.prices[0].symbol, "USDC");
+  assert.equal(state.prices[0].fresh, true);
 });
 
 test("admin catalog exposes configured contract admins and supported management operations", async () => {

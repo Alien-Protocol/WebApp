@@ -11,7 +11,7 @@ import { ConnectWalletButton } from "@/components/app/ConnectWalletButton";
 import { protocol } from "@/lib/protocol";
 import type { AdminContract } from "@/lib/protocol/admin";
 
-const control = "mt-1 block w-full rounded border border-white/25 bg-black px-3 py-2 text-white";
+const control = "mt-1 block w-full border glass-field px-3 py-2 text-white";
 const label = (name: string) => name.replaceAll("_", " ");
 
 function example(shape: Field): unknown {

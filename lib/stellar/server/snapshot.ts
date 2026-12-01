@@ -1,4 +1,3 @@
-import { displayPrice } from "./display-prices";
 import { Account, Address, Contract, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { emptySnapshot, type AssetConfig, type ProtocolSnapshot } from "../../protocol/types";
 import { BPS_DENOM, QUOTE_SCALE } from "../../protocol/constants";
@@ -59,8 +58,11 @@ async function publicState(d: Deployment) {
     ]);
     const cfg = supported ? await d.read<RawConfig>(vault, "get_asset_config", { asset }) : undefined;
     if (asset === borrowAsset && symbol !== "USDC") throw new ApiError(503, "This frontend requires a USDC lending pool");
+    const source = price && !cfg
+      ? await d.read<{ target_decimals: number } | null>(oracle, "get_price_sources", { asset }).catch(() => null)
+      : null;
     const config: AssetConfig = { symbol, name, asset, type: asset === borrowAsset ? "Stablecoin" : "Collateral",
-      tokenDecimals: decimals, oraclePriceDecimals: cfg?.oracle_price_decimals ?? 7, supported,
+      tokenDecimals: decimals, oraclePriceDecimals: cfg?.oracle_price_decimals ?? source?.target_decimals ?? 7, supported,
       maxLtvBps: cfg?.max_ltv_bps ?? 0, liquidationThresholdBps: cfg?.liquidation_threshold_bps ?? 0 };
     const fresh = price && await d.read<boolean>(oracle, "is_price_fresh", { asset }).catch(() => false);
     return { config, price: price && { symbol, asset, price: Number(price.price) / 10 ** config.oraclePriceDecimals,
@@ -69,8 +71,6 @@ async function publicState(d: Deployment) {
   }));
   state.assets = assets.map(a => a.config);
   if (new Set(state.assets.map(a => a.symbol)).size !== assets.length) throw new ApiError(503, "Duplicate symbols in the configured token list");
-  state.displayPrices = (await Promise.all(state.assets.map(asset => displayPrice(d, asset, Number(threshold)))))
-    .filter((price): price is NonNullable<typeof price> => price !== null);
   state.prices = assets.flatMap(a => a.price ? [a.price] : []);
   const scale = 10 ** assets[0].config.tokenDecimals;
   state.pool = { borrowAsset: "USDC", totalSupply: Number(supply) / scale, totalBorrowed: Number(borrowed) / scale,

@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -51,6 +52,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<TxRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const active = useRef(false);
 
   const pushToast = useCallback(
     (message: string, tone: Toast["tone"] = "success") => {
@@ -80,6 +82,11 @@ export function TxProvider({ children }: { children: ReactNode }) {
       fn: () => Promise<{ txHash?: string } | void>,
       successToast?: string,
     ) => {
+      if (active.current) {
+        pushToast("Finish the current transaction first.", "info");
+        return false;
+      }
+      active.current = true;
       setRequest(req);
       setOpen(true);
       setPhase("idle");
@@ -90,6 +97,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
         pendingResolver = async () => {
           setPhase("signing");
           pendingResolver = null;
+          cancelResolver = null;
           const submitted = (event: Event) => {
             setTxHash((event as CustomEvent<string>).detail);
             setPhase("pending");
@@ -100,7 +108,7 @@ export function TxProvider({ children }: { children: ReactNode }) {
             const hash = result?.txHash ?? null;
             setTxHash(hash);
             setPhase("success");
-            if (successToast) pushToast(successToast, "success");
+            pushToast(successToast ?? "Transaction confirmed", "success");
             resolve(true);
           } catch (err) {
             const message =
@@ -114,10 +122,14 @@ export function TxProvider({ children }: { children: ReactNode }) {
             pushToast(message, "error");
             resolve(false);
           } finally {
+            active.current = false;
             window.removeEventListener("protocol-submitted", submitted);
           }
         };
         cancelResolver = () => {
+          active.current = false;
+          pendingResolver = null;
+          cancelResolver = null;
           close();
           resolve(false);
         };

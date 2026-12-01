@@ -21,7 +21,7 @@ export function HealthFactorGauge({
   return (
     <div className="flex items-center gap-4">
       <div
-        className={cn("relative grid place-items-center", pulse && "hf-pulse")}
+        className={cn("relative grid shrink-0 place-items-center", pulse && "hf-pulse")}
         style={{ width: size, height: size }}
       >
         <svg width={size} height={size} viewBox="0 0 120 120">
@@ -48,12 +48,12 @@ export function HealthFactorGauge({
         <div className="absolute inset-0 grid place-items-center">
           <div className="text-center">
             <div
-              className="font-sans text-2xl font-semibold tabular-nums"
+              className={cn("font-sans font-semibold tabular-nums", size < 100 ? "text-lg" : "text-2xl")}
               style={{ color }}
             >
               {formatHf(hf)}
             </div>
-            {hf !== "inf" && <div className="font-raj text-xs uppercase tracking-[0.16em] text-white/55">Health</div>}
+            {size >= 100 && hf !== "inf" && <div className="font-raj text-xs uppercase tracking-[0.16em] text-white/55">Health</div>}
           </div>
         </div>
       </div>

@@ -77,6 +77,7 @@ export default function LendPage() {
                   asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                   value={amount}
                   onChange={setAmount}
+                  maxLabel="Balance"
                   max={wallet}
                   usdPrice={1}
                   disabled={supplyPaused}
@@ -109,6 +110,7 @@ export default function LendPage() {
                   asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                   value={amount}
                   onChange={setAmount}
+                  maxLabel="Available to withdraw"
                   max={cap}
                   usdPrice={1}
                   disabled={withdrawPaused}

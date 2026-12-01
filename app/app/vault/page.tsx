@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
-import { formatAmount, formatUsd, parseAmount } from "@/lib/format";
+import { formatAmount, formatUsd, parseAmount, truncateAddress } from "@/lib/format";
 import { ADDRESSES, MIN_COLLATERAL_RATIO } from "@/lib/protocol/constants";
 import { isWithdrawalSafeCalc, priceOf } from "@/lib/protocol/math";
 import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
@@ -58,34 +58,30 @@ export default function VaultPage() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-      <div className="space-y-4">
-        <PageHeader
-          kicker="Collateral"
-          title="Vault"
-          description="Deposit tokenized RWAs as collateral, or withdraw when your position allows."
-        />
+    <div className="space-y-4">
+      <PageHeader kicker="Collateral" title="Vault" description="Deposit collateral or withdraw from your vault." />
+      <div className="grid items-stretch gap-4 lg:grid-cols-2">
+        <GlassCard>
+          <Tabs defaultValue="deposit" onValueChange={() => setAmount("")} className="gap-4">
+            <TabsList className="grid w-full grid-cols-2 gap-0">
+              <TabsTrigger value="deposit">Deposit</TabsTrigger>
+              <TabsTrigger value="withdraw">Withdraw</TabsTrigger>
+            </TabsList>
 
-        <Tabs defaultValue="deposit" onValueChange={() => setAmount("")}>
-          <TabsList>
-            <TabsTrigger value="deposit">Deposit</TabsTrigger>
-            <TabsTrigger value="withdraw">Withdraw</TabsTrigger>
-          </TabsList>
-
-          <GlassCard className="mt-4 space-y-4">
-            <label className="block text-sm text-white/50">
-              Asset
+            <label className="block text-sm text-white/75">
+              Collateral asset
               <select
+                title={selectedAsset?.asset}
                 value={symbol}
                 onChange={(e) => {
                   setSymbol(e.target.value);
                   setAmount("");
                 }}
-                className="mt-1 w-full border border-white/30 bg-black px-3 py-2 font-exo text-white outline-none"
+                className="mt-1 w-full border glass-field px-3 py-2 font-exo text-white focus-visible:outline-white"
               >
                 {supported.map((a) => (
                   <option key={a.symbol} value={a.symbol}>
-                    {a.symbol} — {a.name}
+                    {a.symbol} · {truncateAddress(a.asset)}
                   </option>
                 ))}
               </select>
@@ -102,14 +98,14 @@ export default function VaultPage() {
                 asset={selectedAsset?.asset}
                 value={amount}
                 onChange={setAmount}
+                maxLabel="Balance"
                 max={walletBal}
                 usdPrice={px}
                 disabled={depositPaused}
               />
-              <p className="text-xs text-white/40">
-                {px == null ? "Price unavailable" : `Estimated value: ${formatUsd(n * px)}`}
-              </p>
+              {px == null && <p className="text-xs text-white/60">Price unavailable</p>}
               <Button
+                className="w-full disabled:animate-none sm:w-auto sm:min-w-36"
                 type="button"
                 disabled={depositPaused || n <= 0 || walletBal == null || n > walletBal}
                 onClick={() =>
@@ -141,6 +137,7 @@ export default function VaultPage() {
                 asset={selectedAsset?.asset}
                 value={amount}
                 onChange={setAmount}
+                maxLabel="Posted collateral"
                 max={held}
                 usdPrice={px}
                 disabled={withdrawPaused}
@@ -152,6 +149,7 @@ export default function VaultPage() {
                 </p>
               ) : null}
               <Button
+                className="w-full disabled:animate-none sm:w-auto sm:min-w-36"
                 type="button"
                 disabled={withdrawPaused || n <= 0 || n > held || !safe}
                 onClick={() =>
@@ -168,38 +166,46 @@ export default function VaultPage() {
                 Withdraw
               </Button>
             </TabsContent>
-          </GlassCard>
-        </Tabs>
-      </div>
+          </Tabs>
+        </GlassCard>
 
-      <GlassCard className="h-fit space-y-4 lg:sticky lg:top-28">
-        <h2 className="font-orbitron text-base tracking-wide">Position summary</h2>
-        {health != null ? <HealthFactorGauge hf={health} size={112} /> : <p>Health factor unavailable</p>}
-        <p className="text-sm text-white/50">
-          {collateral.estimated ? "Estimated collateral" : "Collateral"} {collateralUsd != null ? formatUsd(collateralUsd) : "valuation unavailable"}
-        </p>
-        <ul className="space-y-2 text-sm">
-          {pos.collateral.length ? (
-            collateral.holdings.map((c) => (
-              <li key={c.symbol} className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2">
-                  <AssetIcon symbol={c.symbol} asset={c.asset} size={32} />
-                  {c.symbol}
-                </span>
-                <span className="tabular-nums">
-                  {formatAmount(c.amount)} · {c.valueUsd != null ? formatUsd(c.valueUsd) : "Price unavailable"}
-                </span>
-              </li>
-            ))
-          ) : (
-            <li className="text-white/40">No collateral posted.</li>
+        <GlassCard className="space-y-4">
+          <h2 className="font-orbitron text-base tracking-wide">Position summary</h2>
+          {health != null ? <HealthFactorGauge hf={health} size={88} /> : <p>Health factor unavailable</p>}
+          <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-white/15 pt-4 text-sm text-white/65">
+            <span>{collateral.estimated ? "Estimated collateral" : "Collateral"}</span> <strong className="text-xl tabular-nums text-white">{collateralUsd != null ? formatUsd(collateralUsd) : "Unavailable"}</strong>
+          </p>
+          {collateral.holdings.length ? (
+            <table className="w-full text-left text-sm">
+              <thead className="text-white/55">
+                <tr>
+                  <th scope="col" className="pb-2">Asset</th>
+                  <th scope="col" className="pb-2 text-right">Posted</th>
+                  <th scope="col" className="pb-2 text-right">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {collateral.holdings.map((holding) => (
+                  <tr key={holding.asset} className="border-t border-white/15">
+                    <td className="py-2"><span className="inline-flex items-center gap-2">
+                      <AssetIcon symbol={holding.symbol} asset={holding.asset} size={24} />
+                      {holding.symbol}
+                    </span></td>
+                    <td className="text-right tabular-nums">{formatAmount(holding.amount)}</td>
+                    <td className="text-right tabular-nums">{holding.valueUsd == null ? "Unavailable" : formatUsd(holding.valueUsd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-white/55">No collateral posted.</p>}
+          {collateral.holdings.length > 0 && (
+            <dl className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-sm">
+              <div><dt className="text-white/60">Maximum LTV</dt><dd>{(pos.maxLtvBps / 100).toFixed(0)}%</dd></div>
+              <div><dt className="text-white/60">Liquidation threshold</dt><dd>{(pos.liquidationThresholdBps / 100).toFixed(0)}%</dd></div>
+            </dl>
           )}
-        </ul>
-        <p className="text-xs text-white/35">
-          Borrow up to {(pos.maxLtvBps / 100).toFixed(0)}% of collateral value · liquidation at{" "}
-          {(pos.liquidationThresholdBps / 100).toFixed(0)}%
-        </p>
-      </GlassCard>
+        </GlassCard>
+      </div>
     </div>
   );
 }

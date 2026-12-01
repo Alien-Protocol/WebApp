@@ -69,7 +69,7 @@ export default function MarketsPage() {
             </TableHeader>
             <TableBody>
               {state.assets.map((a) => {
-                const px = priceOf(a.symbol, state.displayPrices ?? []) ?? priceOf(a.symbol, state.prices);
+                const px = priceOf(a.symbol, state.prices);
                 const isUsdc = a.symbol === "USDC";
                 return (
                   <TableRow
@@ -96,7 +96,7 @@ export default function MarketsPage() {
                         <span className="text-white/40">
                           {px ? <RelativeTime at={px.timestamp} /> : "—"}
                         </span>
-                        {px?.offChain ? `${px.source} · Off-chain` : px ? <FreshBadge fresh={px.fresh} /> : "No price"}
+                        {px ? <FreshBadge fresh={px.fresh} /> : "No price"}
                       </div>
                     </TableCell>
                     <TableCell className="px-3 py-3">
@@ -170,7 +170,7 @@ function AssetDrawer({
   const state = useProtocolState();
   if (!asset) return null;
 
-  const px = priceOf(asset.symbol, state.displayPrices ?? []) ?? priceOf(asset.symbol, state.prices);
+  const px = priceOf(asset.symbol, state.prices);
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
@@ -215,7 +215,7 @@ function AssetDrawer({
             }
           />
           <Row k="Price" v={px ? formatUsd(px.price) : "Unavailable"} />
-          <Row k="Price source" v={!px ? "Unavailable" : px.offChain ? px.source ?? "External feed" : px.fresh ? "Live" : "Stale"} />
+          <Row k="Price source" v={!px ? "Unavailable" : px.fresh ? "Contract oracle · Fresh" : "Contract oracle · Stale"} />
         </dl>
 
         <div className="mt-6 flex flex-col gap-2">

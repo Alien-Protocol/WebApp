@@ -30,6 +30,6 @@ The server uses the XDR specifications extracted from the five supplied Caatinga
 
 Run `bun test` for contract route tests, `bun run typecheck` for TypeScript, or `bun run build` for a production build.
 
-Display prices use RedStone's published `redstone-api` package. The requested `@redstone-finance/api-client` name returned npm 404. Missing, stale or failed RedStone quotes fall back to the deployment's Reflector provider using its USD SEP-40 feed. Dashboard and market quotes identify their source and off-chain status. Contract risk metrics continue to use the on-chain oracle. A token without a fresh quote from either provider displays its existing oracle status.
+Dashboard and market prices come from the deployed oracle adapter's `get_price` and `is_price_fresh` methods for every configured asset, including USDC. Prices use each asset's configured oracle decimal scale and show the oracle's freshness status. An asset without an oracle price displays an unavailable price.
 
 Asset logos use the installed Web3 Icons library for common crypto assets and stablecoins. For RWAs or other tokens missing from that library, set `ASSET_COINGECKO_IDS` to a JSON object mapping each Stellar token contract ID to its CoinGecko coin ID, or set `ASSET_LOGO_URLS` to map a contract ID to an issuer-hosted HTTPS image. The server caches CoinGecko results for a day. Logo mappings use contract IDs so two assets with the same symbol can have different logos. If no logo is available, the app shows its existing custom icon or the token initials.

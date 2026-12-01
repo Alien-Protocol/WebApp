@@ -15,6 +15,8 @@ const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      closeButton
+      visibleToasts={3}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -33,7 +35,7 @@ const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            "rounded-none border border-white/25 bg-black font-exo text-sm text-white shadow-none",
+            "rounded-none border border-white/35 bg-black font-exo text-sm text-white shadow-xl break-words",
         },
       }}
       {...props}

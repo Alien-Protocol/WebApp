@@ -1,6 +1,8 @@
 "use client";
 
 import { useProtocolState } from "@/hooks/useProtocol";
+import { useWallet } from "@/context/WalletContext";
+import { EmptyState } from "./EmptyState";
 import { useAdmin } from "@/context/AdminContext";
 import { AlienSkeleton } from "./AlienSkeleton";
 import { appConfig } from "@/lib/config";
@@ -19,15 +21,16 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 const NAV = [
   { href: "/app", label: "Dashboard" },
-  { href: "/app/markets", label: "Markets" },
   { href: "/app/vault", label: "Vault" },
   { href: "/app/lend", label: "Lend" },
   { href: "/app/borrow", label: "Borrow" },
+  { href: "/app/activity", label: "Activity" },
 ];
 
 function isActive(path: string, href: string) {
@@ -36,8 +39,13 @@ function isActive(path: string, href: string) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const state = useProtocolState();
+  const { isConnected, address } = useWallet();
   const { roles } = useAdmin();
   const links = roles.length ? [...NAV, { href: "/app/admin", label: "Admin" }] : NAV;
+  useEffect(() => {
+    if (isConnected && state.loadError) toast.error("Unable to update balances", { id: "protocol-load", description: "Please check your connection. We will retry automatically." });
+    else toast.dismiss("protocol-load");
+  }, [isConnected, state.loadError]);
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -57,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="h-8 w-8 mix-blend-screen sm:h-10 sm:w-10"
                 style={{ animation: "glow-pulse 3s ease-in-out infinite" }}
               />
-              <span className="hidden truncate font-orbitron text-[16px] font-extrabold uppercase tracking-[0.16em] shimmer-text sm:inline sm:text-[18px] sm:tracking-[0.2em]">
+              <span className="hidden truncate font-orbitron text-sm font-extrabold uppercase tracking-[0.16em] shimmer-text sm:inline sm:text-base sm:tracking-[0.2em]">
                 Alien Protocol
               </span>
             </Link>
@@ -118,16 +126,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 px-3 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[calc(4.5rem+env(safe-area-inset-top))] sm:px-6 sm:pb-10 sm:pt-[calc(6.25rem+env(safe-area-inset-top))] lg:px-8">
-          <PauseBanner />
-          <main className="app-fade min-w-0 flex-1">
-            {state.loadError && <p role="alert" className="mb-4 text-sm text-amber-200">
+          {isConnected && <PauseBanner />}
+          <main key={address} className="app-fade min-w-0 flex-1">
+            {!isConnected ? (
+              <EmptyState title="Connect your wallet" body="Connect to view your balances and position." action={<ConnectWalletButton />} />
+            ) : (<>
+            {state.loadError && <p role="alert" className="mb-4 break-words border border-white/25 bg-[#141414] p-4 text-sm text-amber-200">
               {state.assets.length ? "Showing the last update. " : ""}{state.loadError} Retrying…
             </p>}
-            {appConfig.dataSource === "http" && !state.assets.length && path !== "/app/admin" ? <AlienSkeleton /> : children}
+            {appConfig.dataSource === "http" && !state.assets.length && path !== "/app/admin" && path !== "/app/activity" ? state.loadError ? <div className="border border-white/30 bg-[#101010] p-8 text-center"><h2 className="text-lg font-semibold">Unable to load your data</h2><p className="mt-2 text-sm text-white/60">Check your connection. We are retrying automatically.</p><Button className="mt-5" variant="outline" onClick={() => window.location.reload()}>Reload page</Button></div> : <AlienSkeleton /> : children}
+            </>)}
           </main>
         </div>
       </div>
-      <TxModal />
+      {isConnected && <TxModal />}
     </div>
   );
 }

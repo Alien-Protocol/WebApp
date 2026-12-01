@@ -41,7 +41,7 @@ export function MetricCard({
         <p className="font-orbitron text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
           {label}
         </p>
-        <div className="mt-3 font-exo text-2xl font-semibold tracking-tight text-white tabular-nums sm:text-3xl">
+        <div className="mt-2 font-exo text-xl font-semibold tracking-tight text-white tabular-nums sm:text-2xl">
           {value}
         </div>
         {hint ? (

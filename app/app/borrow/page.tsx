@@ -103,6 +103,7 @@ export default function BorrowPage() {
                 asset={state.assets.find(a => a.symbol === "USDC")?.asset}
                 value={amount}
                 onChange={setAmount}
+                maxLabel="Available to borrow"
                 max={limit ?? undefined}
                 usdPrice={1}
                 disabled={borrowPaused || oracleBlocked}
@@ -147,57 +148,67 @@ export default function BorrowPage() {
         </TabsContent>
 
         <TabsContent value="repay" className="mt-4">
-          <GlassCard className="mx-auto max-w-xl space-y-4">
-            {repayPaused ? (
-              <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                Pool paused: repay
-              </p>
-            ) : null}
-            <p className="text-sm text-white/55">
-              Interest due {formatUsd(debt?.accruedInterest ?? 0)} · principal{" "}
-              {formatUsd(debt?.principal ?? 0)}
-            </p>
-            <AmountInput
-              symbol="USDC"
-              asset={state.assets.find(a => a.symbol === "USDC")?.asset}
-              value={amount}
-              onChange={setAmount}
-              max={Math.min(debt?.total ?? 0, state.wallets[user]?.USDC ?? 0)}
-              usdPrice={1}
-              disabled={repayPaused}
-            />
-            <p className="text-sm text-white/60">
-              Payments apply to interest first, then principal —{" "}
-              {formatUsd(repaySplit.interestPaid)} interest,{" "}
-              {formatUsd(repaySplit.principalPaid)} principal.
-            </p>
-            <PreviewPanel
-              rows={[
-                { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextRepayHf) },
-                {
-                  label: "Debt",
-                  before: usdText(debt?.total ?? 0),
-                  after: usdText(Math.max(0, (debt?.total ?? 0) - n)),
-                },
-              ]}
-            />
-            <Button
-              type="button"
-              disabled={repayPaused || n <= 0}
-              onClick={() =>
-                execute(
+          <div className="grid gap-4 lg:grid-cols-2">
+            <GlassCard className="space-y-4">
+              {repayPaused ? (
+                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
+                  Pool paused: repay
+                </p>
+              ) : null}
+              <AmountInput
+                symbol="USDC"
+                asset={state.assets.find(a => a.symbol === "USDC")?.asset}
+                value={amount}
+                onChange={setAmount}
+                maxLabel="Available to repay"
+                max={Math.min(debt?.total ?? 0, state.wallets[user]?.USDC ?? 0)}
+                usdPrice={1}
+                disabled={repayPaused}
+              />
+              <PreviewPanel
+                rows={[
+                  { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextRepayHf) },
                   {
-                    title: "Repay",
-                    detail: `Repay ${amount} USDC.`,
+                    label: "Debt",
+                    before: usdText(debt?.total ?? 0),
+                    after: usdText(Math.max(0, (debt?.total ?? 0) - n)),
                   },
-                  () => pool.repay(user, amount),
-                  `Repaid ${amount} USDC`,
-                )
-              }
-            >
-              Repay
-            </Button>
-          </GlassCard>
+                ]}
+              />
+              {n > 0 && (
+                <p className="text-sm text-white/65">
+                  Payment allocation: {formatUsd(repaySplit.interestPaid)} interest, then {formatUsd(repaySplit.principalPaid)} principal.
+                </p>
+              )}
+              <Button
+                type="button"
+                disabled={repayPaused || n <= 0}
+                onClick={() =>
+                  execute(
+                    {
+                      title: "Repay",
+                      detail: `Repay ${amount} USDC.`,
+                    },
+                    () => pool.repay(user, amount),
+                    `Repaid ${amount} USDC`,
+                  )
+                }
+              >
+                Repay
+              </Button>
+            </GlassCard>
+            <GlassCard>
+              <h2 className="font-orbitron text-base tracking-wide">Notes</h2>
+              <p className="mt-3 text-sm text-white/75">
+                Interest due <strong className="text-amber-300 tabular-nums">{formatUsd(debt?.accruedInterest ?? 0)}</strong>
+                {" · "}Principal <strong className="text-white tabular-nums">{formatUsd(debt?.principal ?? 0)}</strong>
+              </p>
+              <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-white/55">
+                <li>Repay in USDC. Each payment covers accrued interest first, then reduces your principal.</li>
+                <li>Max selects the smaller of your outstanding debt and your USDC balance.</li>
+              </ul>
+            </GlassCard>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
