@@ -33,7 +33,6 @@ export default function DashboardPage() {
   const collateral = collateralDisplay(pos, state);
   const collateralUsd = collateral.totalUsd;
   const health = risk ? risk.healthFactor : priced || !state.debts[user]?.total ? pos.healthFactor : null;
-  const events = state.events.filter((e) => !e.user || e.user === user);
 
   return (
     <div className="space-y-6">
@@ -117,29 +116,6 @@ export default function DashboardPage() {
           body="Connect to view collateral, debt, and supply — then deposit, lend, or borrow."
           action={<ConnectWalletButton />}
         />
-      ) : events.length ? (
-        <GlassCard>
-          <h2 className="font-orbitron text-base tracking-wide">
-            Recent activity
-          </h2>
-          <ul className="mt-4 divide-y divide-white/8 text-sm">
-            {events.slice(0, 5).map((e) => (
-              <li
-                key={e.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-              >
-                <span className="text-white/85">{e.type}</span>
-                <span className="text-white/45">
-                  {e.asset ?? e.note ?? "—"}{" "}
-                  {e.amount != null ? formatAmount(e.amount) : ""}
-                </span>
-                <span className="text-xs text-white/35">
-                  <RelativeTime at={e.at} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </GlassCard>
       ) : null}
     </div>
   );

@@ -36,7 +36,11 @@ export function protocol(env: NodeJS.ProcessEnv, server?: rpc.Server) {
         const tx = await call(Object.keys(args).length ? decoded : undefined);
         const sim = tx.simulation;
         if (!sim) throw new ApiError(502, "RPC returned no simulation");
-        if (rpc.Api.isSimulationError(sim)) throw new ApiError(422, sim.error);
+        if (rpc.Api.isSimulationError(sim)) {
+          if (name === "lending-pool" && (method === "repay" || method === "repay_for") && /Error\(Contract, #19\)/.test(sim.error))
+            throw new ApiError(422, "This repayment would leave less than 1 USDC of debt. Repay less or pay the full balance, allowing for accrued interest.");
+          throw new ApiError(422, sim.error);
+        }
         if (rpc.Api.isSimulationRestore(sim)) throw new ApiError(409, "Restore archived ledger entries and prepare again");
         let result = tx.result;
         if (result && typeof result === "object" && "isErr" in result) {

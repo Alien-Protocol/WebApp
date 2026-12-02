@@ -138,6 +138,25 @@ export function createHttpClient() {
   }
   const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, "USDC", amount);
   return {
+    async loadAllActivity() {
+      const version = revision;
+      if (!user) return;
+      const account = user;
+      const events = new Map<ProtocolSnapshot["events"][number]["id"], ProtocolSnapshot["events"][number]>();
+      let cursor: string | undefined;
+      do {
+        const page = await request<Pick<ProtocolSnapshot, "events" | "historyCursor" | "historyWarning">>(
+          "activity?user=" + encodeURIComponent(account) + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+        if (version !== revision) return;
+        if (page.historyWarning) throw new Error(page.historyWarning);
+        page.events.forEach(event => events.set(event.id, event));
+        cursor = page.historyCursor;
+      } while (cursor);
+      snapshot.events.forEach(event => { if (!events.has(event.id)) events.set(event.id, event); });
+      activityExpanded = true;
+      snapshot = { ...snapshot, events: [...events.values()].sort((a, b) => b.at - a.at), historyCursor: undefined };
+      emit();
+    },
     async loadMoreActivity() {
       const version = revision;
       if (!user || !snapshot.historyCursor) return;

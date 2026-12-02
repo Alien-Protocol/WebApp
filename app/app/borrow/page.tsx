@@ -25,6 +25,7 @@ import {
 } from "@/lib/protocol/math";
 import { derivePosition } from "@/lib/protocol/selectors";
 import { pool } from "@/lib/protocol";
+import { leavesDust, repayMax } from "@/lib/protocol/repayment";
 import { useState } from "react";
 
 export default function BorrowPage() {
@@ -52,6 +53,10 @@ export default function BorrowPage() {
     ? splitRepay(Math.min(n, debt.total), debt)
     : { interestPaid: 0, principalPaid: 0 };
   const nextRepayHf = previewHfAfterRepay(weighted, debt?.total ?? 0, n);
+  const usdcDecimals = state.assets.find(a => a.symbol === "USDC")?.tokenDecimals ?? 7;
+  const repayDust = leavesDust(amount, debt?.totalRaw, usdcDecimals);
+  const maxRepay = repayMax(debt, state.wallets[user]?.USDC ?? 0, usdcDecimals);
+  const repayAmount = debt && n >= debt.total && Number(maxRepay) > n ? maxRepay : amount;
 
   if (!isConnected) {
     return (
@@ -149,7 +154,8 @@ export default function BorrowPage() {
                 value={amount}
                 onChange={setAmount}
                 maxLabel="Available to repay"
-                max={Math.min(debt?.total ?? 0, state.wallets[user]?.USDC ?? 0)}
+                max={Number(maxRepay)}
+                maxValue={maxRepay}
                 usdPrice={1}
                 disabled={repayPaused}
               />
@@ -168,17 +174,18 @@ export default function BorrowPage() {
                   Payment allocation: {formatUsd(repaySplit.interestPaid)} interest, then {formatUsd(repaySplit.principalPaid)} principal.
                 </p>
               )}
+              <ToastNotice message={repayDust && "That payment would leave less than 1 USDC of debt. Repay less or pay the full balance."} />
               <Button
                 type="button"
-                disabled={repayPaused || n <= 0}
+                disabled={repayPaused || n <= 0 || repayDust}
                 onClick={() =>
                   execute(
                     {
                       title: "Repay",
-                      detail: `Repay ${amount} USDC.`,
+                      detail: `Repay up to ${repayAmount} USDC. The contract caps payment at the debt owed.`,
                     },
-                    () => pool.repay(user, amount),
-                    `Repaid ${amount} USDC`,
+                    () => pool.repay(user, repayAmount),
+                    "Repayment confirmed",
                   )
                 }
               >
@@ -193,7 +200,7 @@ export default function BorrowPage() {
               </p>
               <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-white/55">
                 <li>Repay in USDC. Each payment covers accrued interest first, then reduces your principal.</li>
-                <li>Max selects the smaller of your outstanding debt and your USDC balance.</li>
+                <li>Max adds room for accrued interest when your wallet balance allows. The contract only transfers the amount actually owed.</li>
               </ul>
             </GlassCard>
           </div>

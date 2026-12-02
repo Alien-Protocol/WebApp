@@ -1,9 +1,8 @@
 "use client";
 
-import { toast } from "sonner";
 import { protocol } from "@/lib/protocol";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConnectWalletButton } from "@/components/app/ConnectWalletButton";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
@@ -18,6 +17,21 @@ export default function ActivityPage() {
   const state = useProtocolState();
   const { address, isConnected } = useWallet();
   const [loadingMore, setLoadingMore] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!isConnected || !address || !("loadAllActivity" in protocol)) return;
+    let active = true;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setLoadingMore(true);
+      setHistoryError(null);
+      if ("loadAllActivity" in protocol) await protocol.loadAllActivity();
+    })
+      .catch(error => { if (active) setHistoryError(error instanceof Error ? error.message : "Could not load activity"); })
+      .finally(() => { if (active) setLoadingMore(false); });
+    return () => { active = false; };
+  }, [address, isConnected, retry]);
   const [status, setStatus] = useState("all");
   const [action, setAction] = useState("all");
   const events = state.events.filter(event => !event.user || event.user === address)
@@ -28,6 +42,8 @@ export default function ActivityPage() {
 
   return <div className="space-y-6">
     <h1 className="font-orbitron text-2xl uppercase tracking-wider">Activity</h1>
+    {isConnected && loadingMore && <p role="status" className="text-sm text-white/65">Loading all saved activity…</p>}
+    {isConnected && historyError && <div role="alert" className="space-y-2 text-sm text-white/65"><p>{historyError}</p><Button onClick={() => setRetry(value => value + 1)}>Retry</Button></div>}
     <div className="flex flex-wrap gap-2">
           <select aria-label="Filter by action" className={control} value={action} onChange={e => setAction(e.target.value)}>
             <option value="all">All actions</option>
@@ -55,13 +71,6 @@ export default function ActivityPage() {
             </tr>)}</tbody>
           </table>
         </div>
-        {isConnected && state.historyCursor && "loadMoreActivity" in protocol && <Button
-          disabled={loadingMore} onClick={async () => {
-            setLoadingMore(true);
-            try { if ("loadMoreActivity" in protocol) await protocol.loadMoreActivity(); }
-            catch (error) { toast.error(error instanceof Error ? error.message : "Could not load older activity"); }
-            finally { setLoadingMore(false); }
-          }}>{loadingMore ? "Loading…" : "Load older transactions"}</Button>}
 
   </div>;
 }

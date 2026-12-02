@@ -9,6 +9,7 @@ export function AmountInput({
   value,
   onChange,
   max,
+  maxValue,
   maxLabel,
   usdPrice,
   disabled,
@@ -18,6 +19,7 @@ export function AmountInput({
   value: string;
   onChange: (v: string) => void;
   max?: number;
+  maxValue?: string;
   maxLabel: string;
   usdPrice?: number;
   disabled?: boolean;
@@ -65,7 +67,7 @@ export function AmountInput({
                 type="button"
                 className="min-h-11 px-2 sm:min-h-7 sm:px-1 font-semibold text-white underline underline-offset-4 hover:text-white/80 focus-visible:outline-2 disabled:opacity-50"
                 disabled={disabled}
-                onClick={() => onChange(max.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }))}
+                onClick={() => onChange(maxValue ?? max.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }))}
               >
                 Max
               </button>
