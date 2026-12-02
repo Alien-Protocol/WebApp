@@ -33,7 +33,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Alien Protocol",
-  description: "RWA lending on Stellar + Soroban.",
+  description: "Put tokenized real-world assets to work with Alien Protocol. Deposit collateral, borrow USDC, and supply liquidity on Stellar and Soroban.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

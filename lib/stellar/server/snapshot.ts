@@ -2,6 +2,7 @@ import { Account, Address, Contract, TransactionBuilder, rpc, scValToNative } fr
 import { emptySnapshot, type AssetConfig, type ProtocolSnapshot } from "../../protocol/types";
 import { BPS_DENOM, QUOTE_SCALE } from "../../protocol/constants";
 import type { Deployment } from "./routes";
+import { cached as persistedCache, storage, storageFailure } from "../../db/storage";
 import { ApiError } from "./wire";
 
 const pool = "lending-pool";
@@ -30,7 +31,7 @@ function metadata(d: Deployment, asset: string) {
   tokenInfo.set(d, cache);
   const entry = cache.get(asset);
   if (entry && entry.expires > Date.now()) return entry.data;
-  const data = Promise.all([tokenRead<string>(d, asset, "symbol"), tokenRead<string>(d, asset, "name"), tokenRead<number>(d, asset, "decimals")]);
+  const data = persistedCache(d, "metadata:" + asset, 300_000, () => Promise.all([tokenRead<string>(d, asset, "symbol"), tokenRead<string>(d, asset, "name"), tokenRead<number>(d, asset, "decimals")]));
   cache.set(asset, { data, expires: Date.now() + 300_000 });
   void data.catch(() => cache.delete(asset));
   return data;
@@ -85,6 +86,10 @@ async function publicState(d: Deployment) {
     }
     state.holdings[pos.user] = holdings;
   }
+  try {
+    const db = storage(d);
+    if (db) { await db.generation(); await db.saveAssets(state.assets); }
+  } catch { storageFailure(); }
   return state;
 }
 
@@ -94,11 +99,13 @@ export function invalidateSnapshot(deployment: Deployment) {
   shared.delete(deployment);
 }
 
-export async function loadSnapshot(d: Deployment, user: string | null) {
+async function buildSnapshot(d: Deployment, user: string | null) {
   let cached = shared.get(d);
   if (!cached || cached.until < Date.now()) {
-    cached = { until: Date.now() + 16_000, state: publicState(d) };
+    cached = { until: Date.now() + (process.env.DATABASE_URL ? 0 : 8000), state: persistedCache(d, "public-state", 8000, () => publicState(d)) };
     shared.set(d, cached);
+    const entry = cached;
+    void entry.state.catch(() => { if (shared.get(d) === entry) shared.delete(d); });
   }
   const state = structuredClone(await cached.state);
   if (!user) return state;
@@ -138,4 +145,8 @@ export async function loadSnapshot(d: Deployment, user: string | null) {
   state.borrowAvailable = { [user]: limit === null ? null :
     Math.max(0, Math.min(state.pool.availableLiquidity, Number(BigInt(limit) - totalRaw) / scale)) };
   return state;
+}
+
+export async function loadSnapshot(d: Deployment, user: string | null) {
+  return user ? persistedCache(d, "wallet:" + user, 4000, () => buildSnapshot(d, user)) : buildSnapshot(d, user);
 }

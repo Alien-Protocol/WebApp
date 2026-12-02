@@ -67,11 +67,6 @@ export default function LendPage() {
                 <TabsTrigger value="withdraw">Withdraw liquidity</TabsTrigger>
               </TabsList>
               <TabsContent value="supply" className="mt-4 space-y-4">
-                {supplyPaused ? (
-                  <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                    Pool paused: supply
-                  </p>
-                ) : null}
                 <AmountInput
                   symbol="USDC"
                   asset={state.assets.find(a => a.symbol === "USDC")?.asset}
@@ -100,11 +95,6 @@ export default function LendPage() {
                 </Button>
               </TabsContent>
               <TabsContent value="withdraw" className="mt-4 space-y-4">
-                {withdrawPaused ? (
-                  <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                    Pool paused: withdrawLiquidity
-                  </p>
-                ) : null}
                 <AmountInput
                   symbol="USDC"
                   asset={state.assets.find(a => a.symbol === "USDC")?.asset}

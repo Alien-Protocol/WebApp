@@ -1,379 +1,107 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import {
-  FaGithub,
-  FaLinkedinIn,
-  FaTelegram,
-  FaXTwitter,
-} from "react-icons/fa6";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import Image from "next/image";
+import { Landmark, Layers3, Wallet, ShieldCheck } from "lucide-react";
 import { SpaceFx } from "@/components/app/Starfield";
-import { cn } from "@/lib/utils";
 
-const SOCIALS = [
-  {
-    href: "https://x.com/Alien_Proto",
-    label: "X",
-    icon: FaXTwitter,
-  },
-  {
-    href: "https://t.me/alien_protocol_xyz",
-    label: "Telegram",
-    icon: FaTelegram,
-  },
-  {
-    href: "https://www.linkedin.com/company/alien-protocol",
-    label: "LinkedIn",
-    icon: FaLinkedinIn,
-  },
-  {
-    href: "https://github.com/Alien-Protocol",
-    label: "GitHub",
-    icon: FaGithub,
-  },
-] as const;
-
-const FOOTER_LINKS = {
-  links: [
-    { href: "/app", label: "Launch App", external: false },
-    { href: "/app/vault", label: "Vault", external: false },
-    { href: "/app/borrow", label: "Borrow", external: false },
-  ],
-  resources: [
-    {
-      href: "https://www.alien-protocol.xyz/",
-      label: "Website",
-      external: true,
-    },
-    {
-      href: "https://github.com/Alien-Protocol",
-      label: "GitHub",
-      external: true,
-    },
-    { href: "/app/lend", label: "Lend", external: false },
-    {
-      href: "mailto:hello@alien-protocol.xyz",
-      label: "Contact",
-      external: true,
-    },
-  ],
-  socials: [
-    { href: "https://x.com/Alien_Proto", label: "X" },
-    { href: "https://t.me/alien_protocol_xyz", label: "Telegram" },
-    {
-      href: "https://www.linkedin.com/company/alien-protocol",
-      label: "LinkedIn",
-    },
-    { href: "https://github.com/Alien-Protocol", label: "GitHub" },
-  ],
-} as const;
-
-function useTypewriter(texts: string[], speed = 60, pause = 2200) {
-  const [display, setDisplay] = useState("");
-  const [textIdx, setTextIdx] = useState(0);
-  const [charIdx, setCharIdx] = useState(0);
-  const [deleting, setDeleting] = useState(false);
-
-  useEffect(() => {
-    const current = texts[textIdx];
-    let timeout: ReturnType<typeof setTimeout>;
-
-    if (!deleting && charIdx <= current.length) {
-      timeout = setTimeout(() => {
-        setDisplay(current.slice(0, charIdx));
-        setCharIdx((c) => c + 1);
-      }, speed);
-    } else if (!deleting && charIdx > current.length) {
-      timeout = setTimeout(() => setDeleting(true), pause);
-    } else if (deleting && charIdx >= 0) {
-      timeout = setTimeout(() => {
-        setDisplay(current.slice(0, charIdx));
-        setCharIdx((c) => c - 1);
-      }, speed / 2);
-    } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- existing typewriter cycle
-      setDeleting(false);
-      setTextIdx((i) => (i + 1) % texts.length);
-    }
-    return () => clearTimeout(timeout);
-  }, [charIdx, deleting, textIdx, texts, speed, pause]);
-
-  return display;
-}
+const paths = [
+  { title: "Deposit collateral", text: "Bring supported tokenized real-world assets into your vault. See your collateral value and borrowing power in one place.", href: "/app/vault", action: "Open your vault", icon: Landmark },
+  { title: "Borrow USDC", text: "Access USDC against your deposited collateral. Review your borrowing limit and the impact on your position before you sign.", href: "/app/borrow", action: "Explore borrowing", icon: Wallet },
+  { title: "Supply liquidity", text: "Supply USDC to the lending pool and earn interest from borrowers. Track your supply and available liquidity from the app.", href: "/app/lend", action: "Explore lending", icon: Layers3 },
+];
+const questions = [
+  ["What is Alien Protocol?", "Alien Protocol is a lending application on Stellar and Soroban. It connects supported tokenized real-world collateral with USDC borrowing and lending."],
+  ["What do I need to get started?", "Open the app and connect a supported Stellar wallet. To borrow, deposit a supported collateral asset. To lend, supply USDC. Available assets and balances appear in the app."],
+  ["How much can I borrow?", "Your borrowing limit depends on your collateral, its price, asset parameters, and available pool liquidity. The app shows the current amount available before you submit a transaction."],
+  ["Can I withdraw my assets?", "Collateral withdrawals must leave your position within the required collateral ratio. USDC withdrawals depend on your supplied balance and the liquidity available in the pool."],
+  ["What should I monitor?", "Watch your health factor, collateral prices, and outstanding debt. A position that falls below the liquidation threshold can be liquidated. Review the current terms and transaction details in the app."],
+];
 
 export default function Home() {
-  const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [visible, setVisible] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    setLoading(true);
-    setError("");
-    try {
-      const res = await fetch("/api/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (!res.ok) throw new Error("Failed");
-      setSubmitted(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const typed = useTypewriter([
-    "Turn tokenized RWAs into borrowing power",
-    "Deposit treasuries. Borrow USDC. Stay in control",
-    "Real-world collateral. On-chain credit. Built on Stellar",
-    "One vault. One health factor. Capital that actually works",
-  ]);
-
-  useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 100);
-    return () => clearTimeout(t);
-  }, []);
-
   return (
-    <div className="font-orbitron relative flex min-h-dvh flex-col overflow-x-clip bg-black text-white">
+    <div className="relative min-h-dvh bg-black text-white">
       <SpaceFx />
-
-      <nav className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 px-4 py-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-9 sm:py-[22px] lg:px-[60px] lg:py-7">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/Alien-Protocol_2.png"
-            alt="Alien Protocol Logo"
-            width={40}
-            height={40}
-            className="block size-8 shrink-0 mix-blend-screen sm:size-10"
-          />
-          <span className="shimmer-text truncate font-orbitron text-[12px] font-extrabold tracking-[0.14em] uppercase sm:text-sm sm:tracking-[0.22em] lg:text-base">
-            Alien Protocol
-          </span>
-        </div>
-        <Button asChild variant="outline" size="sm" className="h-10 shrink-0 px-3 sm:px-4">
-          <Link href="/app">
-            <span className="sm:hidden">App</span>
-            <span className="hidden sm:inline">Launch App</span>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-3 focus:text-black">Skip to content</a>
+      <header className="relative z-10 border-b border-white/15 bg-black/75">
+        <nav aria-label="Main navigation" className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-5 py-5 sm:px-8">
+          <Link href="/" aria-label="Alien Protocol home" className="flex items-center gap-3">
+            <Image src="/Alien-Protocol_2.png" width={40} height={40} alt="" className="mix-blend-screen" />
+            <span className="font-orbitron text-sm font-semibold tracking-widest sm:text-base">ALIEN PROTOCOL</span>
           </Link>
-        </Button>
-      </nav>
-
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-12 text-center sm:px-5 sm:py-16">
-        <div
-          className={`fade-up mb-8 ${visible ? "visible" : ""}`}
-          style={{
-            animation: visible
-              ? "fadeSlideUp 0.6s ease forwards, glow-pulse 3s ease-in-out 0.6s infinite"
-              : undefined,
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/Alien-Protocol_2.png"
-            alt="Alien Protocol"
-            className="mx-auto block size-[110px] mix-blend-screen sm:size-[140px] lg:size-[170px]"
-          />
-        </div>
-
-        <p
-          className={`fade-up font-raj mb-6 text-[11px] font-bold tracking-[0.45em] text-white/55 uppercase sm:text-[13px] lg:text-[15px] lg:tracking-[0.55em] ${visible ? "visible" : ""}`}
-          style={{ animationDelay: "0.15s" }}
-        >
-          Alien Protocol
-        </p>
-
-        <div
-          className={`fade-up network-pill mb-9 gap-3.5 px-5 py-2.5 text-[15px] tracking-[0.28em] sm:px-[30px] sm:py-3.5 sm:text-lg sm:tracking-[0.4em] lg:px-11 lg:py-4 lg:text-[22px] lg:tracking-[0.48em] ${visible ? "visible" : ""}`}
-          style={{
-            animationDelay: "0.28s",
-            animation: visible
-              ? "fadeSlideUp 0.7s 0.28s ease forwards, badge-flicker 8s 1s infinite"
-              : undefined,
-          }}
-        >
-          <span className="dot-blink inline-block" />
-          <span className="font-orbitron font-black text-white uppercase">
-            Coming Soon
-          </span>
-          <span
-            className="dot-blink inline-block"
-            style={{ animationDelay: "0.7s" }}
-          />
-        </div>
-
-        <div
-          className={`fade-up font-exo mb-11 flex min-h-[52px] max-w-[310px] items-center justify-center text-[13px] leading-[1.85] font-medium tracking-[0.04em] text-white/78 sm:min-h-[58px] sm:max-w-[430px] sm:text-sm lg:min-h-16 lg:max-w-[540px] lg:text-base ${visible ? "visible" : ""}`}
-          style={{ animationDelay: "0.42s" }}
-        >
-          <span>{typed}</span>
-          <span className="cursor-blink" />
-        </div>
-
-        {!submitted ? (
-          <div
-            className={`fade-up w-full max-w-[320px] sm:max-w-[420px] lg:max-w-[520px] ${visible ? "visible" : ""}`}
-            style={{ animationDelay: "0.55s" }}
-          >
-            <form
-              onSubmit={handleSubmit}
-              className="edge-surface flex w-full flex-col border border-white/32 sm:h-14 sm:flex-row sm:items-stretch"
-            >
-              <Input
-                type="email"
-                autoComplete="email"
-                enterKeyHint="send"
-                placeholder="your@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-12 min-w-0 flex-1 rounded-none border-0 border-b border-white/20 bg-transparent px-3.5 text-base tracking-[0.06em] shadow-none focus-visible:ring-0 sm:h-full sm:border-b-0 sm:px-5 sm:text-sm lg:px-[22px] lg:text-[15px]"
-              />
-              <Button
-                type="submit"
-                className="h-12 w-full shrink-0 animate-none rounded-none px-4 text-xs sm:h-full sm:w-auto sm:px-6 lg:px-7 lg:text-[13px]"
-              >
-                {loading ? "SENDING..." : "Notify Me"}
-              </Button>
-            </form>
-            {error ? (
-              <p className="font-exo mt-2.5 text-[13px] tracking-[0.06em] text-red-400/85">
-                ⚠ {error}
-              </p>
-            ) : null}
+          <div className="hidden items-center gap-7 text-sm text-white/65 md:flex">
+            <a href="#protocol" className="hover:text-white">Protocol</a>
+            <a href="#how-it-works" className="hover:text-white">How it works</a>
+            <a href="#faq" className="hover:text-white">FAQ</a>
           </div>
-        ) : (
-          <div className="animate-[fadeSlideUp_0.5s_ease_forwards] border border-white/32 px-9 py-[18px] font-orbitron text-xs font-bold tracking-[0.28em] text-white/75 uppercase sm:text-[15px]">
-            ✓ &nbsp; You&apos;re on the list
-          </div>
-        )}
+          <Link href="/app" className="border border-white bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/85">Launch app</Link>
+        </nav>
+      </header>
 
-        <p
-          className={`fade-up font-raj mt-3.5 text-[11px] font-semibold tracking-[0.22em] text-white/32 uppercase sm:text-sm ${visible ? "visible" : ""}`}
-          style={{ animationDelay: "0.65s" }}
-        >
-          No spam. Launch announcement only.
-        </p>
+      <main id="main" className="relative z-10">
+        <section className="mx-auto grid max-w-7xl items-center gap-4 px-5 pb-14 pt-16 sm:px-8 sm:pt-24 lg:grid-cols-[1.15fr_1fr] lg:pb-24">
+          <div>
+            <p className="mb-7 text-sm uppercase tracking-[.24em] text-white/55">Real-world assets. A new orbit.</p>
+            <h1 className="font-orbitron max-w-3xl text-[clamp(2.4rem,5.4vw,4.6rem)] font-semibold leading-[1.13] tracking-tight">Your assets.<br />More possibilities.</h1>
+            <p className="mt-7 max-w-lg text-lg leading-relaxed text-white/60">Put tokenized real-world assets to work. Deposit collateral, borrow USDC, or supply liquidity on Stellar.</p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Link href="/app" className="bg-white px-7 py-4 font-semibold text-black transition hover:bg-white/85">Enter the app</Link>
+              <a href="#how-it-works" className="border border-white/35 px-7 py-4 transition hover:border-white hover:bg-white/5">See how it works</a>
+            </div>
+            <div className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/45"><span>Built on Stellar</span><span>Powered by Soroban</span><span>USDC lending</span></div>
+          </div>
+          <div className="landing-orbit" role="img" aria-label="Real-world assets orbiting a central collateral vault, connecting to USDC liquidity">
+            <div className="landing-planet"><Image src="/Alien-Protocol_2.png" width={240} height={240} alt="" priority /></div>
+            <span className="landing-orbit-label left-[2%] top-[23%]">RWA COLLATERAL</span>
+            <span className="landing-orbit-label bottom-[25%] right-0">USDC LIQUIDITY</span>
+            <span className="absolute bottom-[7%] text-xs uppercase tracking-[.3em] text-white/40">A different kind of gravity</span>
+          </div>
+        </section>
+
+        <section id="protocol" className="landing-section border-y border-white/15 bg-black/70">
+          <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+            <div className="mb-12 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+              <div><p className="text-sm uppercase tracking-[.2em] text-white/45">The protocol</p><h2 className="font-orbitron mt-4 text-3xl leading-snug sm:text-4xl">One ecosystem.<br />Three ways to participate.</h2></div>
+              <p className="max-w-sm text-base leading-relaxed text-white/60">Choose what your capital does next. Your vault, debt, and supply stay connected in a single portfolio.</p>
+            </div>
+            <div className="grid border-l border-t border-white/20 md:grid-cols-3">
+              {paths.map(({ title, text, href, action, icon: Icon }) => <article key={title} className="group flex flex-col border-b border-r border-white/20 p-7 transition hover:bg-white/[.04] sm:p-9">
+                <Icon strokeWidth={1} className="mb-12 size-9 text-white/65" aria-hidden />
+                <h3 className="font-orbitron text-xl">{title}</h3><p className="mb-8 mt-4 flex-1 leading-relaxed text-white/60">{text}</p>
+                <Link href={href} className="w-fit border-b border-white/40 pb-1 font-medium transition hover:border-white">{action}</Link>
+              </article>)}
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="landing-section mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-2 lg:gap-24">
+          <div><p className="text-sm uppercase tracking-[.2em] text-white/45">From wallet to working capital</p><h2 className="font-orbitron mt-5 text-3xl leading-snug sm:text-4xl">Start with your wallet.<br />Stay in control.</h2><p className="mt-6 max-w-md leading-relaxed text-white/60">Every action starts with a review and your wallet signature. Explore your position before choosing your next move.</p><Link href="/app" className="mt-8 inline-block border border-white/35 px-6 py-3 hover:bg-white/10">Connect in the app</Link></div>
+          <div className="divide-y divide-white/20 border-y border-white/20">
+            {[
+              ["Connect your wallet", "Open the app to view your balances and available markets."],
+              ["Choose your position", "Deposit collateral to access borrowing power, or supply USDC to lend."],
+              ["Review. Sign. Monitor.", "Check the transaction, approve in your wallet, and follow your portfolio as it updates."],
+            ].map(([title, text]) => <div key={title} className="py-7"><h3 className="text-xl font-medium">{title}</h3><p className="mt-3 leading-relaxed text-white/55">{text}</p></div>)}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="grid gap-9 border border-white/25 bg-gradient-to-br from-white/[.08] to-black p-8 sm:p-12 md:grid-cols-[auto_1fr]">
+            <ShieldCheck className="size-12 text-white/65" strokeWidth={1} aria-hidden />
+            <div><p className="text-sm uppercase tracking-[.2em] text-white/45">Keep your position in view</p><h2 className="font-orbitron mt-4 text-2xl sm:text-3xl">Know your borrowing power.<br />Watch your health factor.</h2><p className="mt-5 max-w-2xl leading-relaxed text-white/60">See collateral value, debt, and available borrowing together. Borrowing carries liquidation risk: changes in collateral prices and accrued interest can affect the health of your position.</p><Link href="/app" className="mt-7 inline-block border-b border-white/40 pb-1">Explore your portfolio</Link></div>
+          </div>
+        </section>
+
+        <section id="faq" className="landing-section mx-auto grid max-w-7xl gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[.7fr_1fr]">
+          <div><p className="text-sm uppercase tracking-[.2em] text-white/45">Before you launch</p><h2 className="font-orbitron mt-5 text-3xl sm:text-4xl">A little clarity.</h2></div>
+          <div className="border-t border-white/20">{questions.map(([question, answer]) => <details key={question} className="group border-b border-white/20 py-6"><summary className="flex cursor-pointer list-none items-center justify-between gap-5 text-lg font-medium [&::-webkit-details-marker]:hidden">{question}<span aria-hidden className="text-2xl font-light transition-transform group-open:rotate-45">+</span></summary><p className="mt-4 max-w-xl leading-relaxed text-white/60">{answer}</p></details>)}</div>
+        </section>
+
+        <section className="border-y border-white/20 bg-white/[.04] px-5 py-20 text-center"><p className="text-sm uppercase tracking-[.2em] text-white/45">Your next move starts here</p><h2 className="font-orbitron mx-auto mb-8 mt-5 max-w-3xl text-3xl leading-snug sm:text-5xl">Put your assets in motion.</h2><Link href="/app" className="inline-block bg-white px-8 py-4 font-semibold text-black hover:bg-white/85">Launch Alien Protocol</Link></section>
       </main>
 
-      <footer className="relative z-10 border-t border-white/10 pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto max-w-[1440px] px-4 py-10 sm:px-9 sm:py-16 lg:px-12 lg:py-20">
-          <div className="grid grid-cols-2 gap-8 sm:gap-10 md:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,0.7fr))] md:gap-10 lg:gap-16">
-            <div className="col-span-2 max-w-md md:col-span-1">
-              <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/Alien-Protocol_2.png"
-                  alt=""
-                  className="size-8 mix-blend-screen sm:size-9"
-                />
-                <span className="font-orbitron text-lg font-bold tracking-wide text-white sm:text-xl">
-                  Alien Protocol
-                </span>
-              </div>
-              <p className="font-exo mt-5 text-sm leading-relaxed text-white/80 sm:text-[15px]">
-                Discover, access, and activate tokenized real-world assets —
-                deposit collateral, borrow USDC, and earn on Stellar.
-              </p>
-              <a
-                href="mailto:hello@alien-protocol.xyz"
-                className="font-exo mt-5 inline-block text-sm text-white/45 transition-colors hover:text-white/80"
-              >
-                hello@alien-protocol.xyz
-              </a>
-            </div>
-
-            <FooterCol title="Links" items={FOOTER_LINKS.links} />
-            <FooterCol title="Resources" items={FOOTER_LINKS.resources} />
-            <FooterCol
-              title="Socials"
-              items={FOOTER_LINKS.socials.map((s) => ({
-                ...s,
-                external: true,
-              }))}
-            />
-          </div>
-
-          <div className="mt-14 flex flex-col-reverse items-start justify-between gap-6 border-t border-white/10 pt-7 sm:mt-16 sm:flex-row sm:items-center">
-            <p className="font-exo text-sm text-white/40">
-              2026 Alien Protocol — All Rights Reserved
-            </p>
-            <div className="flex items-center gap-3">
-              {SOCIALS.map(({ href, label, icon: Icon }) => (
-                <a
-                  key={href}
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={label}
-                  title={label}
-                  className={cn(
-                    "inline-flex size-10 items-center justify-center rounded-full",
-                    "bg-white/10 text-white/85 transition-colors",
-                    "hover:bg-white/20 hover:text-white",
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
+      <footer className="relative z-10 mx-auto max-w-7xl px-5 py-12 sm:px-8">
+        <div className="flex flex-col justify-between gap-10 md:flex-row"><div><Link href="/" className="font-orbitron text-lg">ALIEN PROTOCOL</Link><p className="mt-4 max-w-sm leading-relaxed text-white/50">Real-world collateral. On-chain credit.<br />Built on Stellar.</p></div><nav aria-label="Footer navigation" className="flex flex-wrap gap-x-10 gap-y-5 text-white/65"><Link href="/app/vault" className="hover:text-white">Vault</Link><Link href="/app/borrow" className="hover:text-white">Borrow</Link><Link href="/app/lend" className="hover:text-white">Lend</Link><a href="https://github.com/Alien-Protocol" target="_blank" rel="noreferrer" className="hover:text-white">GitHub</a><a href="https://x.com/Alien_Proto" target="_blank" rel="noreferrer" className="hover:text-white">X</a><a href="https://t.me/alien_protocol_xyz" target="_blank" rel="noreferrer" className="hover:text-white">Telegram</a></nav></div>
+        <div className="mt-12 flex flex-wrap justify-between gap-4 border-t border-white/15 pt-6 text-sm text-white/40"><span>© {new Date().getFullYear()} Alien Protocol</span><a href="mailto:hello@alien-protocol.xyz" className="hover:text-white">hello@alien-protocol.xyz</a></div>
       </footer>
-    </div>
-  );
-}
-
-function FooterCol({
-  title,
-  items,
-}: {
-  title: string;
-  items: readonly {
-    href: string;
-    label: string;
-    external?: boolean;
-  }[];
-}) {
-  return (
-    <div>
-      <h3 className="font-orbitron text-[11px] font-bold tracking-[0.22em] text-white uppercase">
-        {title}
-      </h3>
-      <ul className="mt-5 space-y-3">
-        {items.map((item) => (
-          <li key={`${title}-${item.label}`}>
-            {item.external ? (
-              <a
-                href={item.href}
-                target={item.href.startsWith("mailto:") ? undefined : "_blank"}
-                rel={
-                  item.href.startsWith("mailto:") ? undefined : "noreferrer"
-                }
-                className="font-exo text-sm text-white/45 transition-colors hover:text-white"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <Link
-                href={item.href}
-                className="font-exo text-sm text-white/45 transition-colors hover:text-white"
-              >
-                {item.label}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

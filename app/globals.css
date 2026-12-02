@@ -681,3 +681,17 @@ input[type="range"] {
 }
 .glass-field:focus-within { border-color: rgb(255 255 255 / 75%); }
 select.glass-field option { background-color: #222; color: #fff; }
+
+/* One decorative ship; timing and collection are serialized by ToastAbduction. */
+.toast-flight { position: fixed; z-index: 2147483647; pointer-events: none; color: white; opacity: 0; transition: left 1.4s ease-in-out, top 1.4s ease-in-out; }
+.toast-ship { position: absolute; top: -116px; left: calc(50% - 78px); width: 156px; height: 86px; z-index: 3; opacity: 0; filter: drop-shadow(0 0 8px #ffffff50); }
+.toast-portal { position: absolute; top: -40px; left: calc(50% - 25px); width: 50px; height: 10px; border: 2px solid white; border-radius: 50%; background: white; z-index: 2; opacity: 0; box-shadow: 0 0 18px #fff, 0 0 35px #ffffff70; }
+.toast-beam { position: absolute; top: -34px; left: 5%; width: 90%; height: calc(100% + 40px); opacity: 0; background: linear-gradient(75deg, transparent 22%, #ffffff80 22.5%, transparent 23.5%), linear-gradient(105deg, transparent 76.5%, #ffffff80 77.5%, transparent 78%), linear-gradient(90deg, transparent 49.5%, #ffffff70 50%, transparent 50.5%), linear-gradient(#ffffff55, #ffffff04); clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%); transform-origin: top; }
+.landing-orbit { position: relative; aspect-ratio: 1; width: min(100%, 530px); margin-inline: auto; display: grid; place-items: center; }
+.landing-orbit::before, .landing-orbit::after { content: ""; position: absolute; inset: 9%; border: 1px solid #ffffff38; border-radius: 50%; transform: rotate(-30deg) scaleY(.5); }
+.landing-orbit::after { inset: 0; transform: rotate(40deg) scaleY(.55); border-style: dashed; }
+.landing-planet { width: 60%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 32% 26%, #b4b4b4, #434343 24%, #111 56%, #000 72%); box-shadow: inset 8px 3px 12px #ffffff70, 0 0 80px #ffffff12; position: relative; display: grid; place-items: center; }
+.landing-planet img { width: 55%; opacity: .8; mix-blend-mode: screen; }
+.landing-orbit-label { position: absolute; z-index: 1; border: 1px solid #ffffff40; background: #080808e8; padding: 10px 16px; font-size: 14px; letter-spacing: .08em; }
+.landing-section { scroll-margin-top: 100px; }
+@media (prefers-reduced-motion: reduce) { .toast-flight { display: none; } }

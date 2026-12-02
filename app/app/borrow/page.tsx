@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastNotice } from "@/components/app/ToastNotice";
 import { AmountInput } from "@/components/app/AmountInput";
 import { ConnectWalletButton } from "@/components/app/ConnectWalletButton";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -70,8 +71,9 @@ export default function BorrowPage() {
         description="Borrow USDC against your vault collateral, or repay outstanding debt."
       />
 
+      <ToastNotice message={state.borrowUnavailableReason?.[user]} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Available to borrow" value={limit == null ? "Unavailable" : formatUsd(limit)} hint={state.borrowUnavailableReason?.[user]} />
+        <MetricCard label="Available to borrow" value={limit == null ? "—" : formatUsd(limit)}  />
         <MetricCard label="Your debt" value={`${formatAmount(debt?.total ?? 0)} USDC`} />
         <MetricCard
           label="APR"
@@ -88,16 +90,7 @@ export default function BorrowPage() {
         <TabsContent value="borrow" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <GlassCard className="space-y-4">
-              {borrowPaused ? (
-                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  Pool paused: borrow
-                </p>
-              ) : null}
-              {oracleBlocked ? (
-                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  {staleForUser || usdcStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote."}
-                </p>
-              ) : null}
+              <ToastNotice message={oracleBlocked && (staleForUser || usdcStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote.")} />
               <AmountInput
                 symbol="USDC"
                 asset={state.assets.find(a => a.symbol === "USDC")?.asset}
@@ -150,11 +143,6 @@ export default function BorrowPage() {
         <TabsContent value="repay" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <GlassCard className="space-y-4">
-              {repayPaused ? (
-                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  Pool paused: repay
-                </p>
-              ) : null}
               <AmountInput
                 symbol="USDC"
                 asset={state.assets.find(a => a.symbol === "USDC")?.asset}

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { ToastNotice } from "@/components/app/ToastNotice";
 import { useState, type FormEvent } from "react";
 import { useAdmin, type AdminAction, type Field } from "@/context/AdminContext";
 import { useTx } from "@/context/TxContext";
@@ -23,7 +25,6 @@ function example(shape: Field): unknown {
 
 function ActionForm({ contract, action, address }: { contract: AdminContract; action: AdminAction; address: string }) {
   const { execute } = useTx();
-  const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -35,12 +36,11 @@ function ActionForm({ contract, action, address }: { contract: AdminContract; ac
         else if (typeof shape === "object") args[key] = "variants" in shape && Object.values(shape.variants).every(v => !v.length) ? { tag: value } : JSON.parse(value);
         else args[key] = shape === "u32" ? Number(value) : value;
       }
-      setError("");
       if (!("adminWrite" in protocol)) throw new Error("Connect to a live deployment");
       const client = protocol;
       await execute({ title: label(action.method), detail: contract + " · " + JSON.stringify(args) },
         () => client.adminWrite(contract, action.method, address, args), "Contract update confirmed");
-    } catch (err) { setError(err instanceof Error ? err.message : "Check the contract arguments"); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Check the contract arguments"); }
   }
   return <form onSubmit={submit} className="space-y-4">
     {action.method === "set_price" && <p className="text-sm text-white/60">Use the asset’s oracle decimal scale for the integer price and Unix seconds for the observation time. Assets configured with external sources use those providers for valuation.</p>}
@@ -53,7 +53,6 @@ function ActionForm({ contract, action, address }: { contract: AdminContract; ac
           <><textarea className={control + " font-mono"} rows={4} name={key} required defaultValue={JSON.stringify(example(shape), null, 2)} />
             <details className="mt-1 text-xs normal-case text-white/60"><summary>Argument format</summary><pre className="overflow-auto">{JSON.stringify(shape, null, 2)}</pre></details></>}
     </label>)}
-    {error && <p role="alert">{error}</p>}
     <Button type="submit">Review transaction</Button>
   </form>;
 }
@@ -68,7 +67,7 @@ export default function AdminPage() {
   return <div className="max-w-2xl space-y-5">
     <PageHeader kicker="Protocol" title="Administration" description="Manage the contracts assigned to your connected wallet." />
     {!address ? <ConnectWalletButton /> : loading ? <p role="status">Checking contract permissions…</p> :
-      error ? <p role="alert">{error}</p> : !role || !action ? <p>This wallet has no admin permissions on this deployment.</p> :
+      error ? <ToastNotice tone="error" message={error} /> : !role || !action ? <ToastNotice message="This wallet has no admin permissions on this deployment." /> :
       <GlassCard className="space-y-4">
         <label className="block">Contract<select className={control} value={role.contract} onChange={e => { setSelected(e.target.value); setMethod(""); }}>
           {roles.map(r => <option key={r.contract}>{r.contract}</option>)}</select></label>

@@ -2,6 +2,7 @@ import { Address, StrKey, Transaction, TransactionBuilder } from "@stellar/stell
 import { adminActions, type AdminContract } from "../../protocol/admin";
 import { protocol } from "./protocol";
 import { ApiError, invalid, record } from "./wire";
+import { persistTransaction, reconcile, walletHistory } from "./history";
 import { invalidateSnapshot, loadSnapshot } from "./snapshot";
 
 export type Deployment = ReturnType<typeof protocol>;
@@ -47,7 +48,21 @@ export async function handle(request: Request, paths: string[], deployment: Depl
   if (get && resource === "state" && paths.length === 1) {
     const user = new URL(request.url).searchParams.get("user");
     if (user && !StrKey.isValidEd25519PublicKey(user)) invalid("Invalid wallet address");
-    return json(await loadSnapshot(deployment, user));
+    const state = await loadSnapshot(deployment, user);
+    const history = user ? await walletHistory(deployment, user, state.assets) : { events: [] };
+    return json({ ...state, ...history }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (get && resource === "activity" && paths.length === 1) {
+    const url = new URL(request.url);
+    const user = url.searchParams.get("user");
+    if (!user || !StrKey.isValidEd25519PublicKey(user)) invalid("Invalid wallet address");
+    let before: { at: string; hash: string } | undefined;
+    const cursor = url.searchParams.get("cursor");
+    if (cursor) {
+      try { before = JSON.parse(Buffer.from(cursor, "base64url").toString()); } catch { invalid("Invalid history cursor"); }
+      if (!before || typeof before.at !== "string" || !Number.isFinite(Date.parse(before.at)) || !/^[a-f0-9]{64}$/.test(before.hash)) invalid("Invalid history cursor");
+    }
+    return json(await walletHistory(deployment, user, [], before), { headers: { "Cache-Control": "no-store" } });
   }
   if (!get && resource === "contracts" && paths.length === 4) {
     const method = contracts.find(c => c.name === id)?.methods.find(m => m.method === name && m.action === action);
@@ -79,14 +94,16 @@ export async function handle(request: Request, paths: string[], deployment: Depl
     if (!contracts.some(c => c.contractId === address && c.methods.some(m => m.action === "prepare" && m.method === call.functionName.toString())))
       invalid("Unsupported contract or write method");
     const sent = await connection.sendTransaction(tx);
+    const historyWarning = ["PENDING", "DUPLICATE"].includes(sent.status)
+      ? await persistTransaction(deployment, tx, "pending") : undefined;
     const status = { ERROR: 422, TRY_AGAIN_LATER: 503, DUPLICATE: 200, PENDING: 202 }[sent.status];
-    return json({ status: sent.status, hash: sent.hash, errorResultXdr: sent.errorResult?.toXDR("base64") }, { status });
+    return json({ status: sent.status, hash: sent.hash, historyWarning, errorResultXdr: sent.errorResult?.toXDR("base64") }, { status });
   }
   if (resource === "transactions" && get && paths.length === 2) {
     if (!/^[a-f\d]{64}$/i.test(id)) invalid("Invalid transaction hash");
-    const tx = await connection.getTransaction(id);
+    const { result: tx, warning: historyWarning } = await reconcile(deployment, id);
     if (tx.status === "SUCCESS") invalidateSnapshot(deployment);
-    return json({ hash: id, status: tx.status, latestLedger: tx.latestLedger,
+    return json({ hash: id, status: tx.status, historyWarning, latestLedger: tx.latestLedger,
       ledger: "ledger" in tx ? tx.ledger : undefined,
       resultXdr: "resultXdr" in tx ? tx.resultXdr.toXDR("base64") : undefined,
       returnValueXdr: "returnValue" in tx ? tx.returnValue?.toXDR("base64") : undefined });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastNotice } from "@/components/app/ToastNotice";
 import { AmountInput } from "@/components/app/AmountInput";
 import { AssetIcon } from "@/components/app/AssetIcon";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -88,11 +89,6 @@ export default function VaultPage() {
             </label>
 
             <TabsContent value="deposit" className="mt-0 space-y-4">
-              {depositPaused ? (
-                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  Vault paused: deposit
-                </p>
-              ) : null}
               <AmountInput
                 symbol={symbol}
                 asset={selectedAsset?.asset}
@@ -103,7 +99,7 @@ export default function VaultPage() {
                 usdPrice={px}
                 disabled={depositPaused}
               />
-              {px == null && <p className="text-xs text-white/60">Price unavailable</p>}
+              <ToastNotice message={px == null && "Price unavailable"} />
               <Button
                 className="w-full disabled:animate-none sm:w-auto sm:min-w-36"
                 type="button"
@@ -124,30 +120,20 @@ export default function VaultPage() {
             </TabsContent>
 
             <TabsContent value="withdraw" className="mt-0 space-y-4">
-              {withdrawPaused ? (
-                <p className="border border-white/40 bg-white/[0.04] px-3 py-2 font-exo text-sm text-white">
-                  Vault paused: withdraw
-                </p>
-              ) : null}
               <p className="text-xs text-white/45">
-                Posted {formatAmount(held)} {symbol}
+                Deposited {formatAmount(held)} {symbol}
               </p>
               <AmountInput
                 symbol={symbol}
                 asset={selectedAsset?.asset}
                 value={amount}
                 onChange={setAmount}
-                maxLabel="Posted collateral"
+                maxLabel="Deposited collateral"
                 max={held}
                 usdPrice={px}
                 disabled={withdrawPaused}
               />
-              {!safe && n > 0 ? (
-                <p className="border border-white/50 bg-white/[0.06] px-3 py-2 font-exo text-sm text-white">
-                  Remaining collateral would fall below 110% of debt (
-                  {MIN_COLLATERAL_RATIO * 100}% min ratio). Withdraw is blocked.
-                </p>
-              ) : null}
+              <ToastNotice message={!safe && n > 0 && `Remaining collateral would fall below ${MIN_COLLATERAL_RATIO * 100}% of debt. Withdrawal is blocked.`} />
               <Button
                 className="w-full disabled:animate-none sm:w-auto sm:min-w-36"
                 type="button"
@@ -171,16 +157,16 @@ export default function VaultPage() {
 
         <GlassCard className="space-y-4">
           <h2 className="font-orbitron text-base tracking-wide">Position summary</h2>
-          {health != null ? <HealthFactorGauge hf={health} size={88} /> : <p>Health factor unavailable</p>}
+          {health != null ? <HealthFactorGauge hf={health} size={88} /> : <><span>—</span><ToastNotice message="Health factor unavailable" /></>}
           <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-white/15 pt-4 text-sm text-white/65">
-            <span>{collateral.estimated ? "Estimated collateral" : "Collateral"}</span> <strong className="text-xl tabular-nums text-white">{collateralUsd != null ? formatUsd(collateralUsd) : "Unavailable"}</strong>
+            <span>{collateral.estimated ? "Estimated collateral" : "Collateral"}</span> <strong className="text-xl tabular-nums text-white">{collateralUsd != null ? formatUsd(collateralUsd) : "—"}</strong>
           </p>
           {collateral.holdings.length ? (
             <table className="w-full text-left text-sm">
               <thead className="text-white/55">
                 <tr>
                   <th scope="col" className="pb-2">Asset</th>
-                  <th scope="col" className="pb-2 text-right">Posted</th>
+                  <th scope="col" className="pb-2 text-right">Deposited</th>
                   <th scope="col" className="pb-2 text-right">Value</th>
                 </tr>
               </thead>
@@ -192,12 +178,12 @@ export default function VaultPage() {
                       {holding.symbol}
                     </span></td>
                     <td className="text-right tabular-nums">{formatAmount(holding.amount)}</td>
-                    <td className="text-right tabular-nums">{holding.valueUsd == null ? "Unavailable" : formatUsd(holding.valueUsd)}</td>
+                    <td className="text-right tabular-nums">{holding.valueUsd == null ? "—" : formatUsd(holding.valueUsd)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          ) : <p className="text-sm text-white/55">No collateral posted.</p>}
+          ) : <p className="text-sm text-white/55">No collateral deposited.</p>}
           {collateral.holdings.length > 0 && (
             <dl className="grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-sm">
               <div><dt className="text-white/60">Maximum LTV</dt><dd>{(pos.maxLtvBps / 100).toFixed(0)}%</dd></div>

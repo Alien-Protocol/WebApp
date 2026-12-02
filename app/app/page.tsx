@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastNotice } from "@/components/app/ToastNotice";
 import { HealthFactorGauge } from "@/components/app/HealthFactorGauge";
 import { GlassCard, MetricCard } from "@/components/app/MetricCard";
 import { AssetIcon } from "@/components/app/AssetIcon";
@@ -36,6 +37,8 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      <ToastNotice message={isConnected && collateralUsd == null && "Price unavailable for your collateral"} />
+      <ToastNotice message={isConnected && limit == null && (state.borrowUnavailableReason?.[user] ?? "Pool could not quote this position")} />
       <PageHeader
         kicker="Portfolio"
         title="Your position"
@@ -46,8 +49,7 @@ export default function DashboardPage() {
         <div className="position-summary grid auto-rows-fr gap-3 sm:grid-cols-2 xl:col-span-2">
           <MetricCard
             label={isConnected && collateral.estimated ? "Estimated collateral value" : "Collateral value"}
-            value={isConnected ? collateralUsd == null ? "Unavailable" : formatUsd(collateralUsd) : "—"}
-            hint={isConnected && collateralUsd == null ? "Price unavailable for posted collateral" : undefined}
+            value={isConnected ? collateralUsd == null ? "—" : formatUsd(collateralUsd) : "—"}
           />
           <MetricCard
             label="Total debt"
@@ -55,8 +57,7 @@ export default function DashboardPage() {
           />
           <MetricCard
             label="Borrow available"
-            value={isConnected ? limit == null ? "Unavailable" : formatUsd(limit) : "—"}
-            hint={isConnected && limit == null ? (state.borrowUnavailableReason?.[user] ?? "Pool could not quote this position") : undefined}
+            value={isConnected ? limit == null ? "—" : formatUsd(limit) : "—"}
           />
           <MetricCard
             label="Your supply"
@@ -65,7 +66,7 @@ export default function DashboardPage() {
         </div>
         <GlassCard className="space-y-4">
           {isConnected ? (
-            health != null ? <HealthFactorGauge hf={health} size={80} /> : <p>Health factor unavailable</p>
+            health != null ? <HealthFactorGauge hf={health} size={80} /> : <><span>—</span><ToastNotice message="Health factor unavailable" /></>
           ) : (
             <>
               <p className="font-raj text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
@@ -84,16 +85,16 @@ export default function DashboardPage() {
       </div>
 
       <GlassCard>
-        <h2 className="font-orbitron text-base tracking-wide">Posted collateral</h2>
+        <h2 className="font-orbitron text-base tracking-wide">Your collateral</h2>
         <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[440px] text-sm">
           <thead className="text-white/50"><tr>
             <th scope="col" className="pb-2 text-left">Asset</th>
-            <th scope="col" className="pb-2 text-right">Posted amount</th>
+            <th scope="col" className="pb-2 text-right">Deposited amount</th>
             <th scope="col" className="pb-2 text-right">Unit price</th>
             <th scope="col" className="pb-2 text-right">Value</th>
           </tr></thead>
           <tbody>{!isConnected || !collateral.holdings.length ? (
-            <tr><td colSpan={4} className="py-4 text-white/55">{isConnected ? "No collateral posted." : "Connect your wallet to view collateral."}</td></tr>
+            <tr><td colSpan={4} className="py-4 text-white/55">{isConnected ? "No collateral deposited." : "Connect your wallet to view collateral."}</td></tr>
           ) : collateral.holdings.map(asset => {
             const price = state.prices.find(p => p.asset === asset.asset);
             return <tr key={asset.asset} className="border-t border-white/10">
@@ -103,8 +104,8 @@ export default function DashboardPage() {
               <td className="text-right tabular-nums">{formatAmount(asset.amount)}</td>
               <td className="text-right tabular-nums">{price ? <>{price.price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 8 })}
                 <span className="block text-xs text-white/50">{price.fresh ? "Updated" : "Stale"} · <RelativeTime at={price.timestamp} /></span>
-              </> : "Price unavailable"}</td>
-              <td className="text-right tabular-nums">{asset.valueUsd == null ? "Unavailable" : formatUsd(asset.valueUsd)}</td>
+              </> : "—"}</td>
+              <td className="text-right tabular-nums">{asset.valueUsd == null ? "—" : formatUsd(asset.valueUsd)}</td>
             </tr>;
           })}</tbody>
         </table></div>

@@ -1,5 +1,8 @@
 "use client";
 
+import { toast } from "sonner";
+import { protocol } from "@/lib/protocol";
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ConnectWalletButton } from "@/components/app/ConnectWalletButton";
 import { useWallet } from "@/context/WalletContext";
@@ -14,6 +17,7 @@ const actionName = (type: string) => type.replace(/([a-z])([A-Z])/g, "$1 $2");
 export default function ActivityPage() {
   const state = useProtocolState();
   const { address, isConnected } = useWallet();
+  const [loadingMore, setLoadingMore] = useState(false);
   const [status, setStatus] = useState("all");
   const [action, setAction] = useState("all");
   const events = state.events.filter(event => !event.user || event.user === address)
@@ -37,7 +41,7 @@ export default function ActivityPage() {
 
         <div className="mt-5 overflow-x-auto">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <caption className="sr-only">{appConfig.dataSource === "mock" ? "Demo transactions" : "Transactions recorded during this session"}</caption>
+            <caption className="sr-only">{appConfig.dataSource === "mock" ? "Demo transactions" : "Recorded wallet transaction history"}</caption>
             <thead><tr className="border-b border-white/25 text-white/55">
               <th className="py-3 pr-4" scope="col">Action</th><th className="px-4 py-3 text-right" scope="col">Amount</th>
               <th className="px-4 py-3" scope="col">Status</th><th className="px-4 py-3" scope="col">Date & time</th><th className="py-3 pl-4" scope="col">Transaction</th>
@@ -51,6 +55,13 @@ export default function ActivityPage() {
             </tr>)}</tbody>
           </table>
         </div>
+        {isConnected && state.historyCursor && "loadMoreActivity" in protocol && <Button
+          disabled={loadingMore} onClick={async () => {
+            setLoadingMore(true);
+            try { if ("loadMoreActivity" in protocol) await protocol.loadMoreActivity(); }
+            catch (error) { toast.error(error instanceof Error ? error.message : "Could not load older activity"); }
+            finally { setLoadingMore(false); }
+          }}>{loadingMore ? "Loading…" : "Load older transactions"}</Button>}
 
   </div>;
 }

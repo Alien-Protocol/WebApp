@@ -14,7 +14,7 @@ import { truncateAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function TxModal() {
-  const { open, phase, request, error, txHash, expertUrl, close } = useTx();
+  const { open, phase, request, txHash, expertUrl, close } = useTx();
   if (!request) return null;
 
   const busy = phase === "signing" || phase === "pending";
@@ -57,7 +57,6 @@ export function TxModal() {
           />
           {phase === "error" && expertUrl ? <a href={expertUrl} target="_blank" rel="noreferrer">Check on Stellar Expert ↗</a> : null}
           {txHash ? <Row k="Tx" v={truncateAddress(txHash, 8, 8)} /> : null}
-          {error ? <p role="alert" className="break-words text-sm text-red-300">{error}</p> : null}
         </div>
 
         <DialogFooter className="mt-5 mx-0 mb-0 rounded-none border-0 bg-transparent p-0 sm:justify-start">
@@ -97,7 +96,7 @@ export function TxModal() {
           ) : null}
         </DialogFooter>
         <p className="mt-4 text-[11px] text-white/35">
-          {phase === "idle" ? "Review the amount, then sign with your wallet." : phase === "signing" ? "Open your wallet to approve or reject the request." : phase === "pending" ? "Your transaction was submitted. Waiting for the network to confirm it." : phase === "success" ? "Your balances will update shortly." : txHash ? "Check the transaction status before trying again." : "Review the message above before trying again."}
+          {phase === "idle" ? "Review the amount, then sign with your wallet." : phase === "signing" ? "Open your wallet to approve or reject the request." : phase === "pending" ? "Your transaction was submitted. Waiting for the network to confirm it." : phase === "success" ? "Your balances will update shortly." : txHash ? "Check the transaction status before trying again." : "Review the notification before trying again."}
         </p>
       </DialogContent>
     </Dialog>

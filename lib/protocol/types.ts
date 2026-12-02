@@ -79,6 +79,7 @@ export type PauseFlags = {
 };
 
 export type ProtocolEventType =
+  | "ContractUpdated"
   | "Deposited"
   | "Withdrawn"
   | "CollateralSeized"
@@ -136,6 +137,8 @@ export type ProtocolAnalytics = {
 /** Read model the UI renders. Both mock and HTTP adapters must return this shape. */
 export type ProtocolSnapshot = {
   loadError?: string;
+  historyWarning?: string;
+  historyCursor?: string;
   vaultRisk?: Record<string, { collateralUsd: number | null; healthFactor: number | "inf" | null }>;
   borrowUnavailableReason?: Record<string, string>;
   borrowAvailable?: Record<string, number | null>;

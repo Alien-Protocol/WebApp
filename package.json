@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/db.mjs --migrate",
+    "db:check": "node scripts/db.mjs"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.6.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@stellar/stellar-sdk": "17.0.1",
     "@web3icons/common": "^0.11.50",
     "@web3icons/react": "^4.1.21",

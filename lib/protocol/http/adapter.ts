@@ -1,9 +1,12 @@
 "use client";
 
+import { toast } from "sonner";
 import { supportsAdminAction, type AdminContract } from "../admin";
 import { appConfig } from "@/lib/config";
 import { emptySnapshot, type ProtocolSnapshot } from "../types";
 
+
+let historyWarning: string | undefined;
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch("/api/v1/" + path, {
@@ -14,6 +17,13 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? data.status ?? "Contract request failed");
+  if (data.historyWarning && data.historyWarning !== historyWarning) {
+    historyWarning = data.historyWarning;
+    toast.warning(data.historyWarning, { id: "history-storage" });
+  } else if (!data.historyWarning && historyWarning && /^(state|activity)/.test(path)) {
+    historyWarning = undefined;
+    toast.dismiss("history-storage");
+  }
   return data as T;
 }
 
@@ -29,6 +39,7 @@ export function createHttpClient() {
   let snapshot = emptySnapshot();
   let user: string | null = null;
   let revision = 0;
+  let activityExpanded = false;
   let loading: number | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   const listeners = new Set<() => void>();
@@ -52,12 +63,23 @@ export function createHttpClient() {
     try {
       const next = await request<ProtocolSnapshot>("state" + (user ? "?user=" + encodeURIComponent(user) : ""));
       if (version === revision) {
-        snapshot = { ...next, events: snapshot.events };
+        const events = new Map(snapshot.events.map(event => [event.id, event]));
+        next.events.forEach(event => events.set(event.id, event));
+        snapshot = { ...next, events: [...events.values()].sort((a, b) => b.at - a.at),
+          historyCursor: activityExpanded ? snapshot.historyCursor : next.historyCursor };
         try { sessionStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), snapshot })); }
         catch { /* The in-memory snapshot is still available. */ }
       }
     } catch (error) {
-      if (version === revision) snapshot = { ...snapshot, loadError: error instanceof Error ? error.message : "Failed to load contract state" };
+      if (version === revision) {
+        snapshot = { ...snapshot, loadError: error instanceof Error ? error.message : "Failed to load contract state" };
+        if (user) {
+          try {
+            const history = await request<Pick<ProtocolSnapshot, "events" | "historyCursor" | "historyWarning">>("activity?user=" + encodeURIComponent(user));
+            if (version === revision && !history.historyWarning) snapshot = { ...snapshot, ...history };
+          } catch { /* Keep the last known history if both services are unavailable. */ }
+        }
+      }
     } finally {
       if (loading === version) loading = undefined;
       if (version === revision) emit();
@@ -67,6 +89,7 @@ export function createHttpClient() {
     if (address === user) return;
     revision++;
     user = address;
+    activityExpanded = false;
     snapshot = emptySnapshot();
     restore();
     emit();
@@ -115,6 +138,19 @@ export function createHttpClient() {
   }
   const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, "USDC", amount);
   return {
+    async loadMoreActivity() {
+      const version = revision;
+      if (!user || !snapshot.historyCursor) return;
+      const page = await request<Pick<ProtocolSnapshot, "events" | "historyCursor" | "historyWarning">>(
+        "activity?user=" + encodeURIComponent(user) + "&cursor=" + encodeURIComponent(snapshot.historyCursor));
+      if (version !== revision) return;
+      if (page.historyWarning) throw new Error(page.historyWarning);
+      const events = new Map(snapshot.events.map(event => [event.id, event]));
+      page.events.forEach(event => events.set(event.id, event));
+      activityExpanded = true;
+      snapshot = { ...snapshot, events: [...events.values()].sort((a, b) => b.at - a.at), historyCursor: page.historyCursor };
+      emit();
+    },
     async adminWrite(contract: AdminContract, method: string, source: string, args: Record<string, unknown>) {
       if (!supportsAdminAction(contract, method)) throw new Error("Unknown admin action");
       const txHash = await send(contract, method, source, args);

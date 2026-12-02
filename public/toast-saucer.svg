@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 132" fill="none">
+  <!-- Original monochrome saucer with an alien pilot, drawn for the dark UI. -->
+  <path d="M58 76C61 37 85 9 120 9s59 28 62 67" fill="#080808" stroke="#fff" stroke-width="3"/>
+  <path d="M70 63c6-20 18-34 35-41" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M101 41c0-14 8-23 19-23s19 9 19 23c0 13-10 26-14 31l2 7h9c6 0 10 5 10 11H94c0-6 4-11 10-11h9l2-7c-4-5-14-18-14-31Z" fill="#fff"/>
+  <path d="M106 40c8 1 13 5 12 12-7 1-11-4-12-12Zm28 0c-8 1-13 5-12 12 7 1 11-4 12-12Z" fill="#080808"/>
+  <path d="M7 88c17-12 62-20 113-20s96 8 113 20c-12 16-58 29-113 29S19 104 7 88Z" fill="#090909" stroke="#fff" stroke-width="3"/>
+  <path d="M8 88c59-9 165-9 224 0M43 87c9 12 25 19 44 22m-5-24c8 12 17 20 25 24m91-22c-9 12-25 19-44 22m5-24c-8 12-17 20-25 24" stroke="#fff" stroke-width="2"/>
+  <ellipse cx="120" cy="117" rx="40" ry="10" fill="#090909" stroke="#fff" stroke-width="2.5"/>
+  <ellipse cx="120" cy="120" rx="28" ry="4" fill="#fff"/>
+</svg>

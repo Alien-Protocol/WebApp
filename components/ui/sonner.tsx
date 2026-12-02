@@ -1,5 +1,6 @@
 "use client";
 
+import { ToastAbduction } from "./toast-abduction";
 import type { CSSProperties } from "react";
 import {
   CircleCheckIcon,
@@ -12,11 +13,15 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
   return (
+    <>
+    <ToastAbduction />
     <Sonner
       theme={theme}
       className="toaster group"
       closeButton
       visibleToasts={3}
+      expand
+      duration={Infinity}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,
@@ -40,6 +45,7 @@ const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
       }}
       {...props}
     />
+    </>
   );
 };
 
