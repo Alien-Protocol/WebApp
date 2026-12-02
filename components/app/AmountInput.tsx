@@ -57,13 +57,13 @@ export function AmountInput({
         <span className="tabular-nums">
           {usd != null ? formatUsd(usd) : "—"}
         </span>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
           {max != null ? (
             <>
               <span className="tabular-nums">{maxLabel}: {formatAmount(max)} {symbol}</span>
               <button
                 type="button"
-                className="min-h-7 px-1 font-semibold text-white underline underline-offset-4 hover:text-white/80 focus-visible:outline-2 disabled:opacity-50"
+                className="min-h-11 px-2 sm:min-h-7 sm:px-1 font-semibold text-white underline underline-offset-4 hover:text-white/80 focus-visible:outline-2 disabled:opacity-50"
                 disabled={disabled}
                 onClick={() => onChange(max.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 }))}
               >

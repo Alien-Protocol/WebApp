@@ -33,7 +33,7 @@ function FooterMeta() {
           <nav aria-label="Social links" className="flex items-center gap-3">
             {socials.map(({ href, label, Icon }) => (
               <a key={href} href={href} target="_blank" rel="noreferrer" aria-label={label} title={label}
-                className="inline-flex size-10 items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white">
+                className="inline-flex size-11 items-center justify-center rounded-full bg-white/10 text-white/85 transition-colors hover:bg-white/20 hover:text-white">
                 <Icon className="size-4" aria-hidden />
               </a>
             ))}

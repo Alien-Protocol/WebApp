@@ -11,7 +11,7 @@ import { appConfig } from "@/lib/config";
 import { formatAmount, truncateAddress } from "@/lib/format";
 
 const statuses = { success: "Confirmed", pending: "Pending", failed: "Failed" };
-const control = "min-w-0 border glass-field px-3 py-2.5 text-sm text-white outline-none focus:border-white/70";
+const control = "w-full sm:w-auto min-w-0 border glass-field px-3 py-2.5 text-sm text-white outline-none focus:border-white/70";
 const actionName = (type: string) => type.replace(/([a-z])([A-Z])/g, "$1 $2");
 
 export default function ActivityPage() {
@@ -40,7 +40,7 @@ export default function ActivityPage() {
         </div>
 
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-sm">
+          <table className="mobile-records w-full min-w-[680px] text-left text-sm">
             <caption className="sr-only">{appConfig.dataSource === "mock" ? "Demo transactions" : "Recorded wallet transaction history"}</caption>
             <thead><tr className="border-b border-white/25 text-white/55">
               <th className="py-3 pr-4" scope="col">Action</th><th className="px-4 py-3 text-right" scope="col">Amount</th>

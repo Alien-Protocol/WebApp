@@ -27,7 +27,7 @@ export function TxModal() {
         else if (!next && !busy) close();
       }}
     >
-      <DialogContent showCloseButton={false} className="gap-0 sm:max-w-md" onPointerDownOutside={e => { if (busy) e.preventDefault(); }} onEscapeKeyDown={e => { if (busy) e.preventDefault(); }}>
+      <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto gap-0 sm:max-w-lg" onPointerDownOutside={e => { if (busy) e.preventDefault(); }} onEscapeKeyDown={e => { if (busy) e.preventDefault(); }}>
         <DialogHeader>
           <p className="font-orbitron text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
             {phase === "success" ? "Transaction complete" : phase === "error" ? "Transaction needs attention" : "Review transaction"}
@@ -40,12 +40,14 @@ export function TxModal() {
           </DialogDescription>
         </DialogHeader>
 
+        {request.review && <dl className="mt-5 space-y-3 border-t border-white/15 pt-4">{request.review.map((item, i) => <div key={i} className="space-y-1"><dt className="text-xs text-white/45">{item.label}</dt><dd className="break-all text-sm text-white/85">{item.value}</dd></div>)}</dl>}
+
         <div aria-live="polite" className="mt-5 space-y-2 border border-white/25 bg-white/[0.03] p-3 text-sm">
           <Row
             k="Status"
             v={
               phase === "idle"
-                ? "Awaiting signature"
+                ? "Ready for review"
                 : phase === "signing"
                   ? "Signing with wallet…"
                   : phase === "pending"
@@ -96,7 +98,7 @@ export function TxModal() {
           ) : null}
         </DialogFooter>
         <p className="mt-4 text-[11px] text-white/35">
-          {phase === "idle" ? "Review the amount, then sign with your wallet." : phase === "signing" ? "Open your wallet to approve or reject the request." : phase === "pending" ? "Your transaction was submitted. Waiting for the network to confirm it." : phase === "success" ? "Your balances will update shortly." : txHash ? "Check the transaction status before trying again." : "Review the notification before trying again."}
+          {phase === "idle" ? "Review the details, then sign with your wallet." : phase === "signing" ? "Open your wallet to approve or reject the request." : phase === "pending" ? "Your transaction was submitted. Waiting for the network to confirm it." : phase === "success" ? (request.successDetail ?? "Your balances will update shortly.") : txHash ? "Check the transaction status before trying again." : "Review the notification before trying again."}
         </p>
       </DialogContent>
     </Dialog>

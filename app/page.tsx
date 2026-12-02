@@ -48,8 +48,8 @@ export default function Home() {
         <section className="landing-hero grid items-center gap-4 py-10 sm:py-16 lg:min-h-[620px] lg:grid-cols-[1.1fr_1fr] lg:gap-12">
           <div className="landing-intro">
             <p className="font-raj mb-5 text-sm font-semibold uppercase tracking-[.22em] text-white/55">Built on Stellar · Powered by Soroban</p>
-            <h1 className="font-orbitron text-[clamp(2.2rem,5vw,4.5rem)] font-semibold leading-[1.18] tracking-tight">Real assets.<br /><span className="text-white/55">On-chain credit.</span></h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-white/65">Deposit collateral. Borrow USDC.<br />Put your capital to work.</p>
+            <h1 className="font-orbitron text-[clamp(1.65rem,5.5vw,4.5rem)] font-semibold leading-[1.18] tracking-tight">Real assets.<br /><span className="text-white/55">On-chain credit.</span></h1>
+            <p className="mt-6 max-w-md text-base leading-relaxed text-white/65 sm:text-lg">Deposit collateral. Borrow USDC.<br />Put your capital to work.</p>
             <a href="#protocol" className="mt-9 inline-block border-b border-white/30 pb-2 text-sm tracking-wide text-white/65 transition-colors hover:border-white hover:text-white">Explore the protocol</a>
           </div>
           <SolarOrbit />

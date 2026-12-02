@@ -44,7 +44,7 @@ export default function MarketsPage() {
 
       <GlassCard padding={false}>
         <div className="overflow-x-auto">
-          <Table className="min-w-[36rem] text-sm sm:min-w-[56rem] sm:text-base">
+          <Table className="mobile-records min-w-[36rem] text-sm sm:min-w-[56rem] sm:text-base">
             <TableHeader>
               <TableRow className="border-white/10 hover:bg-transparent">
                 <TableHead className="px-5 py-4 font-raj text-[13px] uppercase tracking-wider text-white/45">
@@ -77,7 +77,7 @@ export default function MarketsPage() {
                     className="cursor-pointer border-white/6 hover:bg-white/[0.04]"
                     onClick={() => setOpen(a.symbol)}
                   >
-                    <TableCell className="px-5 py-4">
+                    <TableCell data-label="Asset" className="px-5 py-4">
                       <span className="inline-flex items-center gap-3">
                         <AssetIcon symbol={a.symbol} asset={a.asset} size={40} />
                         <span>
@@ -88,7 +88,7 @@ export default function MarketsPage() {
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="px-3 py-4">
+                    <TableCell data-label="Price" className="px-3 py-4">
                       <div className="text-[15px] tabular-nums">
                         {px ? formatUsd(px.price) : "—"}
                       </div>
@@ -99,28 +99,28 @@ export default function MarketsPage() {
                         {px ? <FreshBadge fresh={px.fresh} /> : "No price"}
                       </div>
                     </TableCell>
-                    <TableCell className="px-3 py-3">
+                    <TableCell data-label="Borrow up to" className="px-3 py-3">
                       {isUsdc ? (
                         <span className="text-white/35">n/a</span>
                       ) : (
                         <BpsBadge bps={a.maxLtvBps} />
                       )}
                     </TableCell>
-                    <TableCell className="px-3 py-4">
+                    <TableCell data-label="Liquidation at" className="px-3 py-4">
                       {isUsdc ? (
                         <span className="text-white/35">n/a</span>
                       ) : (
                         <BpsBadge bps={a.liquidationThresholdBps} />
                       )}
                     </TableCell>
-                    <TableCell className="px-3 py-4 text-right tabular-nums">
+                    <TableCell data-label="Deposited / supplied" className="px-3 py-4 text-right tabular-nums">
                       {isUsdc
                         ? formatUsd(state.pool.totalSupply)
                         : !px ? "—" : formatUsd(
                             state.analytics.collateralPosted[a.symbol] ?? 0,
                           )}
                     </TableCell>
-                    <TableCell className="px-5 py-4 text-right tabular-nums">
+                    <TableCell data-label="Utilization" className="px-5 py-4 text-right tabular-nums">
                       {isUsdc
                         ? `${(state.pool.utilizationBps / 100).toFixed(2)}%`
                         : "—"}

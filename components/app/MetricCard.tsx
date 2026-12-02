@@ -12,11 +12,11 @@ export function GlassCard({
   padding?: boolean;
 }) {
   if (!padding) {
-    return <Card className={cn("py-0", className)}>{children}</Card>;
+    return <Card className={cn("min-w-0 py-0", className)}>{children}</Card>;
   }
 
   return (
-    <Card className="relative overflow-hidden py-(--card-spacing)">
+    <Card className="relative min-w-0 overflow-hidden py-(--card-spacing)">
       <CardContent className={cn("px-(--card-spacing)", className)}>
         {children}
       </CardContent>
@@ -35,13 +35,13 @@ export function MetricCard({
   accent?: "cyan" | "violet" | "green" | "red" | "amber";
 }) {
   return (
-    <Card className="relative overflow-hidden py-(--card-spacing)">
+    <Card className="relative min-w-0 overflow-hidden py-(--card-spacing)">
       <div className="absolute inset-x-0 top-0 h-px bg-white/50" />
       <CardContent className="px-(--card-spacing)">
         <p className="font-orbitron text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">
           {label}
         </p>
-        <div className="mt-2 font-exo text-xl font-semibold tracking-tight text-white tabular-nums sm:text-2xl">
+        <div className="mt-2 break-words font-exo text-xl font-semibold tracking-tight text-white tabular-nums sm:text-2xl">
           {value}
         </div>
         {hint ? (

@@ -36,12 +36,15 @@ export function ToastAbduction() {
       animations.clear();
     };
     const live = (node: HTMLElement) => node.isConnected && node.dataset.removed !== "true";
-    const interacting = (node: HTMLElement) => node.matches(":hover, :focus-within") || node.dataset.swiping === "true";
+    const interacting = (node: HTMLElement) => {
+      const stack = node.closest<HTMLElement>("[data-sonner-toaster]");
+      return Boolean(stack?.matches(":hover, :focus-within")) || node.dataset.swiping === "true";
+    };
     // Short waits allow immediate cancellation when the user closes a toast or reads it.
     const wait = async (ms: number, target?: HTMLElement) => {
       let elapsed = 0;
       while (!stopped && elapsed < ms) {
-        if (target && (!live(target) || interacting(target) || document.hidden)) return false;
+        if (target && (!live(target) || target.dataset.front !== "true" || interacting(target) || document.hidden)) return false;
         await new Promise(resolve => setTimeout(resolve, 100));
         elapsed += 100;
       }
@@ -58,7 +61,17 @@ export function ToastAbduction() {
       const pose = getComputedStyle(ship);
       const transform = pose.transform;
       const opacity = pose.opacity;
+      // Restore an interrupted card smoothly rather than snapping it back.
+      const cards = Array.from(animations).filter(a => (a.effect as KeyframeEffect | null)?.target instanceof HTMLElement && ((a.effect as KeyframeEffect).target as HTMLElement).hasAttribute("data-sonner-toast"));
+      const restores = cards.map(a => {
+        const node = (a.effect as KeyframeEffect).target as HTMLElement;
+        const style = getComputedStyle(node);
+        return { node, opacity: style.opacity, translate: style.translate, scale: style.scale };
+      });
       clearAnimations();
+      for (const { node, opacity, translate, scale } of restores) {
+        if (live(node)) animate(node, [{ opacity, translate, scale }, { opacity: 1, translate: "0 0", scale: "1" }], 650);
+      }
       animate(ship, [
         { opacity, transform },
         { opacity: 0, transform: "translate(-70px, -70px)" },
@@ -69,9 +82,9 @@ export function ToastAbduction() {
     };
     const run = async () => {
       while (!stopped) {
-        // Sonner renders newest first. Prefer the oldest visible, dismissible message.
-        const target = Array.from(document.querySelectorAll<HTMLElement>('[data-sonner-toast][data-mounted="true"][data-visible="true"]'))
-          .reverse().find(node => live(node) && node.dataset.type !== "loading" && !interacting(node)
+        // Collect only the exposed card; never pull a card through the stack.
+        const target = Array.from(document.querySelectorAll<HTMLElement>('[data-sonner-toast][data-mounted="true"][data-visible="true"][data-front="true"]'))
+          .find(node => live(node) && node.dataset.type !== "loading" && !interacting(node)
             && node.querySelector<HTMLButtonElement>('[data-close-button]:not(:disabled)'));
         if (!target || document.hidden) { await wait(250); continue; }
         const close = target.querySelector<HTMLButtonElement>("[data-close-button]")!;
@@ -108,7 +121,7 @@ export function ToastAbduction() {
         ], PORTAL_MS);
         // Animate the real card so a manually dismissed message never reappears as a copy.
         animate(target, [
-          { opacity: 1, translate: "0 0", scale: "1" },
+          { opacity: 1, translate: "0 0", scale: "1", transformOrigin: "50% 0%" },
           { opacity: 1, translate: "0 0", scale: "1", offset: .3 },
           { opacity: 0, translate: "0 -55px", scale: ".04", offset: .85 },
           { opacity: 0, translate: "0 -55px", scale: ".04" },

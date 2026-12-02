@@ -86,7 +86,7 @@ export default function DashboardPage() {
 
       <GlassCard>
         <h2 className="font-orbitron text-base tracking-wide">Your collateral</h2>
-        <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[440px] text-sm">
+        <div className="mt-4 overflow-x-auto"><table className="mobile-records w-full min-w-[440px] text-sm">
           <thead className="text-white/50"><tr>
             <th scope="col" className="pb-2 text-left">Asset</th>
             <th scope="col" className="pb-2 text-right">Deposited amount</th>
@@ -98,14 +98,14 @@ export default function DashboardPage() {
           ) : collateral.holdings.map(asset => {
             const price = state.prices.find(p => p.asset === asset.asset);
             return <tr key={asset.asset} className="border-t border-white/10">
-              <th scope="row" className="py-3 text-left">
+              <th scope="row" data-label="Asset" className="py-3 text-left">
                 <span className="inline-flex items-center gap-2"><AssetIcon symbol={asset.symbol} asset={asset.asset} size={24} />{asset.symbol}</span>
               </th>
-              <td className="text-right tabular-nums">{formatAmount(asset.amount)}</td>
-              <td className="text-right tabular-nums">{price ? <>{price.price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 8 })}
+              <td data-label="Deposited" className="text-right tabular-nums">{formatAmount(asset.amount)}</td>
+              <td data-label="Unit price" className="text-right tabular-nums">{price ? <>{price.price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 8 })}
                 <span className="block text-xs text-white/50">{price.fresh ? "Updated" : "Stale"} · <RelativeTime at={price.timestamp} /></span>
               </> : "—"}</td>
-              <td className="text-right tabular-nums">{asset.valueUsd == null ? "—" : formatUsd(asset.valueUsd)}</td>
+              <td data-label="Value" className="text-right tabular-nums">{asset.valueUsd == null ? "—" : formatUsd(asset.valueUsd)}</td>
             </tr>;
           })}</tbody>
         </table></div>

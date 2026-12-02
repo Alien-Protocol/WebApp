@@ -5,7 +5,8 @@ import { useWallet } from "./WalletContext";
 import { appConfig } from "@/lib/config";
 import type { AdminContract } from "@/lib/protocol/admin";
 
-export type Field = string | { variants: Record<string, unknown[]> } | { fields: Record<string, Field> } | { list: unknown };
+export type { AdminField as Field } from "@/lib/protocol/admin-form";
+import type { AdminField as Field } from "@/lib/protocol/admin-form";
 export type AdminAction = { method: string; args: Record<string, Field> };
 type Role = { contract: AdminContract; address: string; actions: AdminAction[] };
 const AdminContext = createContext<{ roles: Role[]; loading: boolean; error?: string }>({ roles: [], loading: false });

@@ -17,14 +17,14 @@ export function SiteHeader({ links, action, path }: { links: NavLink[]; action: 
         <img src="/Alien-Protocol_2.png" alt="" width={36} height={36} className="site-brand-mark h-8 w-8 mix-blend-screen sm:h-10 sm:w-10" />
         <span className="hidden truncate font-orbitron text-sm font-extrabold uppercase tracking-[0.16em] shimmer-text sm:inline sm:text-base sm:tracking-[0.2em]">Alien Protocol</span>
       </Link>
-      {links.length > 0 && <nav aria-label="Main navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-5 lg:flex xl:gap-8">
+      {links.length > 0 && <nav aria-label="Main navigation" className="hidden min-w-0 flex-1 items-center justify-center gap-5 xl:flex xl:gap-8">
         {links.map(item => <Link key={item.href} href={item.href} data-active={active(item.href)} className="nav-link">{item.label}</Link>)}
       </nav>}
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
         {action}
         {links.length > 0 && <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetTrigger asChild><Button type="button" variant="outline" size="icon" className="size-10 lg:hidden" aria-label={menuOpen ? "Close menu" : "Open menu"}><MenuIcon className="size-4" /></Button></SheetTrigger>
-          <SheetContent side="right" className="w-[min(100%,20rem)] p-0">
+          <SheetTrigger asChild><Button type="button" variant="outline" size="icon" className="size-11 xl:hidden" aria-label={menuOpen ? "Close menu" : "Open menu"}><MenuIcon className="size-4" /></Button></SheetTrigger>
+          <SheetContent side="right" className="w-[min(100%,20rem)] overflow-y-auto pt-[env(safe-area-inset-top)] p-0">
             <SheetHeader className="border-b border-white/10 px-4 py-5 text-left"><SheetTitle className="font-orbitron text-sm uppercase tracking-[0.18em]">Navigate</SheetTitle></SheetHeader>
             <nav aria-label="Mobile navigation" className="flex flex-col px-2 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {links.map(item => <Link key={item.href} href={item.href} data-active={active(item.href)} onClick={() => setMenuOpen(false)} className="nav-link !block px-3 py-3.5 text-base">{item.label}</Link>)}

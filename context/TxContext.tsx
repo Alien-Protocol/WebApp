@@ -18,6 +18,8 @@ export type TxPhase = "idle" | "signing" | "pending" | "success" | "error";
 export type TxRequest = {
   title: string;
   detail: string;
+  review?: { label: string; value: string }[];
+  successDetail?: string;
 };
 
 export type Toast = {

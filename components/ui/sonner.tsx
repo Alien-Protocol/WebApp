@@ -20,7 +20,8 @@ const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
       className="toaster group"
       closeButton
       visibleToasts={3}
-      expand
+      expand={false}
+      gap={12}
       duration={Infinity}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -31,7 +32,7 @@ const Toaster = ({ theme = "dark", ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "#000",
+          "--normal-bg": "#101112",
           "--normal-text": "#fff",
           "--normal-border": "rgba(255,255,255,0.25)",
           "--border-radius": "0px",
