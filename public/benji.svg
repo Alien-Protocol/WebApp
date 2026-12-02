@@ -1,0 +1,8 @@
+<!-- BENJI symbol from https://digitalassets.franklintempleton.com/images/benji-logo-full.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56" fill="none">
+<rect width="56" height="56" rx="28" fill="#83D5C5" />
+<path d="M33.8721 18.5H19.5002V28H33.8721" stroke="#0E1513" stroke-width="2.5" stroke-linejoin="round" />
+<path d="M19.5002 28V37.5H33.8721" stroke="#0E1513" stroke-width="2.5" stroke-linejoin="round" />
+<circle cx="33.75" cy="23.25" r="4.75003" stroke="#0E1513" stroke-width="2.5" />
+<circle cx="33.75" cy="32.75" r="4.75003" stroke="#0E1513" stroke-width="2.5" />
+</svg>

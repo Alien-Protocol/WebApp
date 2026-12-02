@@ -26,6 +26,10 @@ const WEB3_ICONS: Record<string, Web3Entry> = {
   EURC: { Icon: TokenEURC, variant: "branded" },
 };
 
+// CETES artwork matching the supplied reference, stored locally for reliable display.
+// Source: https://assets.coingecko.com/coins/images/37855/standard/cetes.png
+const LOCAL_ASSET_LOGOS: Record<string, string> = { CETES: "/cetes.png" };
+
 const RWA_FALLBACK: Record<string, (size: number) => ReactNode> = {
   tBILL: (s) => <TbillLogo size={s} />,
   tREIT: (s) => <TreitLogo size={s} />,
@@ -39,14 +43,17 @@ export function AssetIcon({
   symbol,
   asset,
   size = 36,
+  shape = "circle",
 }: {
   symbol: string;
   asset?: string;
   size?: number;
+  shape?: "circle" | "square" | "bare";
 }) {
   const logos = useAssetLogos();
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const url = asset ? logos[asset] : undefined;
+  const localLogo = LOCAL_ASSET_LOGOS[symbol.trim().toUpperCase()];
+  const url = localLogo ?? (asset ? logos[asset] : undefined);
   const web3 = WEB3_ICONS[symbol];
   const rwa = RWA_FALLBACK[symbol];
   const fallback = <span className="grid h-full w-full place-items-center bg-white font-sans text-[11px] font-bold text-black">{symbol.slice(0, 2).toUpperCase()}</span>;
@@ -54,15 +61,17 @@ export function AssetIcon({
   return (
     <span
       className={cn(
-        "inline-grid shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-white/30",
+        "inline-grid shrink-0 place-items-center",
+        shape !== "bare" && !localLogo && "overflow-hidden ring-1 ring-white/30",
+        shape === "circle" && !localLogo ? "rounded-full" : "rounded-none",
       )}
       style={{ width: size, height: size }}
       title={symbol}
     >
       {url && failedUrl !== url ? (
-        // CoinGecko or issuer art is tied to a specific contract ID.
+        // Bundled artwork takes priority; other issuer art is tied to a contract ID.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" width={size} height={size} className="h-full w-full object-cover" onError={() => setFailedUrl(url)} />
+        <img src={url} alt="" width={size} height={size} className={cn("h-full w-full", localLogo ? "object-contain" : "object-cover")} onError={() => setFailedUrl(url)} />
       ) : web3 ? (
         <web3.Icon
           size={size}
