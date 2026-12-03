@@ -2,13 +2,13 @@
 
 Audited against the app’s `lib/stellar/server/specifications.json` (104 public functions) and the local sibling `Alien-Protocol/contracts` Rust source. This is a source/binding audit, not a verification that deployed WASM matches the local source. The on-chain simulation and wallet authorization remain authoritative.
 
-The management panel exposes 35 actions across four initialized contracts:
+The management panel exposes 33 actions across four initialized contracts:
 
 | Contract | Actions |
 | --- | --- |
 | Lending pool (5) | pause_operation, unpause_operation, set_vault, set_oracle, set_admin |
 | Collateral vault (13) | pause_operation, unpause_operation, add_supported_asset, set_asset_config, remove_supported_asset, set_admin, set_oracle, set_lending_pool, set_liquidation_engine, upgrade, finalize_upgrade, migrate, migrate_position_index |
-| Oracle (13) | set_price, set_price_sources, set_provider, set_asset_feed, add_authorized_feeder, remove_authorized_feeder, set_staleness_threshold, pause, unpause, set_admin, set_rwa_feed, set_redstone_config, write_prices |
+| Oracle (11) | set_price, set_price_sources, set_provider, set_asset_feed, add_authorized_feeder, remove_authorized_feeder, set_staleness_threshold, set_admin, set_rwa_feed, set_redstone_config, write_prices |
 | Liquidation engine (4) | set_pool, set_vault, set_oracle, set_admin |
 
 `finalize_upgrade` and `migrate_position_index` are permissionless maintenance operations included for admins’ convenience. `set_price` and `write_prices` also accept authorized feeders on-chain; this panel lists contracts owned by the connected admin.

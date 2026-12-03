@@ -14,7 +14,7 @@ function helpFor(key: string, method: string) {
     timestamp: "Unix seconds at the time the price was observed.",
     threshold: method === "set_redstone_config" ? "Required signatures: 1–255, no more than the number of unique signers." : "Maximum price age in seconds (300 = 5 minutes).",
     price: "Exact positive integer in oracle units. With 6 decimals, 1000000 represents 1.",
-    sources: "Sources are tried from top to bottom. Add RedStone or Reflector, then select the feed type. Use Remove and Add to replace or reorder sources.",
+    sources: "Sources are tried from top to bottom. Use only feeds verified to price this exact asset in USD. Available providers depend on the deployed oracle version.",
     redstone: "Sep40 reads a Stellar oracle feed. MultiFeed uses a feed name and its decimal scale.",
     reflector: "Choose Stellar for a token contract address, or Other for a symbol such as BTC.",
     signers: "Add each trusted RedStone signer once. Each signer is a 20-byte address (40 hex characters).",

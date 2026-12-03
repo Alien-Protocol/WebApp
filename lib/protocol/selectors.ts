@@ -7,6 +7,7 @@ import {
   weightedLiqUsd,
 } from "@/lib/protocol/math";
 import type { Position, ProtocolSnapshot } from "@/lib/protocol/types";
+import { collateralQuote } from "./display-prices";
 
 export function derivePosition(
   user: string,
@@ -19,7 +20,9 @@ export function derivePosition(
     snapshot.assets,
   );
   const value = collateralValueUsd(collateral);
-  const debt = snapshot.debts[user]?.total ?? 0;
+  const debtAmount = snapshot.debts[user]?.total ?? 0;
+  const debtPrice = snapshot.prices.find(price => price.symbol === snapshot.pool.borrowAsset && price.fresh)?.price;
+  const debt = debtAmount === 0 ? 0 : debtPrice == null ? Number.NaN : debtAmount * debtPrice;
   const weighted = weightedLiqUsd(collateral, snapshot.assets);
   return {
     user,
@@ -38,15 +41,14 @@ export function derivePosition(
 export function collateralDisplay(position: Position, snapshot: ProtocolSnapshot) {
   const vaultValue = snapshot.vaultRisk?.[position.user]?.collateralUsd;
   const holdings = position.collateral.map(holding => {
-    const quote = snapshot.prices.find(usableQuote);
-    function usableQuote(price: ProtocolSnapshot["prices"][number]) {
-      return price.asset === holding.asset && price.fresh && Number.isFinite(price.price) && price.price > 0;
-    }
-    return { ...holding, valueUsd: quote ? holding.amount * quote.price : null };
+    const quote = collateralQuote(snapshot, holding.asset);
+    return { ...holding, valueUsd: quote ? holding.amount * quote.price.price : null,
+      cached: quote?.cached ?? false, price: quote?.price };
   });
   const estimate = holdings.reduce<number | null>((total, holding) =>
     total === null || holding.valueUsd === null ? null : total + holding.valueUsd, 0);
-  return { holdings, totalUsd: vaultValue ?? estimate, estimated: vaultValue == null && holdings.length > 0 && estimate !== null };
+  return { holdings, totalUsd: vaultValue ?? estimate, cached: holdings.some(holding => holding.cached),
+    estimated: vaultValue == null && holdings.length > 0 && estimate !== null };
 }
 
 export function listUsers(snapshot: ProtocolSnapshot): string[] {

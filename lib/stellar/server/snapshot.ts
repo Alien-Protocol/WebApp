@@ -13,6 +13,15 @@ type RawConfig = { token_decimals: number; oracle_price_decimals: number; max_lt
 type RawDebt = { principal: string; accrued_interest: string; interest_rate_bps: number; last_accrual_at: string };
 type RawPrice = { price: string; timestamp: string; write_timestamp: string };
 
+function logReadFailure(contract: string, method: string, error: unknown, asset?: string) {
+  if (error instanceof Error && /Error\(Contract, #13\)/.test(error.message)) return null;
+  console.error("[stellar] Contract read failed", {
+    contract, method, ...(asset ? { asset } : {}),
+    error: error instanceof Error ? error.message : "Unknown contract error",
+  });
+  return null;
+}
+
 async function tokenRead<T>(deployment: Deployment, asset: string, method: string, user?: string): Promise<T> {
   const args = user ? [Address.fromString(user).toScVal()] : [];
   const source = new Account(Address.account(new Uint8Array(32)).toString(), "0");
@@ -43,39 +52,51 @@ async function publicState(d: Deployment) {
     const operation = { tag: key[0].toUpperCase() + key.slice(1) };
     (flags as Record<string, boolean>)[key] = await d.read(module === "pool" ? pool : vault, "is_operation_paused", { operation });
   })));
-  const [borrowAsset, positions, supply, borrowed, liquidity, utilization, rate, threshold] = await Promise.all([
+  const [borrowAsset, positions, supply, borrowed, liquidity, utilization, rate, threshold, supportedIds] = await Promise.all([
     d.read<string | null>(pool, "get_borrow_asset"), d.read<RawPosition[]>(vault, "get_all_positions"),
     d.read<string>(pool, "get_total_supply"), d.read<string>(pool, "get_total_borrowed"),
     d.read<string>(pool, "get_available_liquidity"), d.read<number>(pool, "get_utilization_bps"),
-    d.read<number>(pool, "get_interest_rate_bps"), d.read<string>(oracle, "get_staleness_threshold"), pauses,
+    d.read<number>(pool, "get_interest_rate_bps"), d.read<string>(oracle, "get_staleness_threshold"), d.supportedAssetIds?.() ?? [], pauses,
   ]);
   if (!borrowAsset) throw new ApiError(503, "The lending pool has no borrow asset configured");
-  const ids = [...new Set([borrowAsset, ...d.collateralIds, ...positions.flatMap(p => p.collateral.map(c => c.asset))])];
+  const ids = [...new Set([borrowAsset, ...supportedIds, ...d.collateralIds, ...positions.flatMap(p => p.collateral.map(c => c.asset))])];
   state.stalenessThresholdSec = Number(threshold);
   const assets = await Promise.all(ids.map(async asset => {
     const [[symbol, name, decimals], supported, price] = await Promise.all([
       metadata(d, asset), d.read<boolean>(vault, "is_supported_asset", { asset }),
-      d.read<RawPrice | null>(oracle, "get_price", { asset }).catch(() => null),
+      d.read<RawPrice | null>(oracle, "get_price", { asset })
+        .catch(error => logReadFailure(oracle, "get_price", error, asset)),
     ]);
     const cfg = supported ? await d.read<RawConfig>(vault, "get_asset_config", { asset }) : undefined;
-    if (asset === borrowAsset && symbol !== "USDC") throw new ApiError(503, "This frontend requires a USDC lending pool");
-    const source = price && !cfg
+    const display = !price && d.contracts?.find(c => c.name === oracle)?.methods.some(m => m.method === "get_display_price")
+      ? await d.read<RawPrice | null>(oracle, "get_display_price", { asset }).catch(error => logReadFailure(oracle, "get_display_price", error, asset))
+      : null;
+    const source = (price || display) && !cfg
       ? await d.read<{ target_decimals: number } | null>(oracle, "get_price_sources", { asset }).catch(() => null)
       : null;
     const config: AssetConfig = { symbol, name, asset, type: asset === borrowAsset ? "Stablecoin" : "Collateral",
       tokenDecimals: decimals, oraclePriceDecimals: cfg?.oracle_price_decimals ?? source?.target_decimals ?? 7, supported,
       maxLtvBps: cfg?.max_ltv_bps ?? 0, liquidationThresholdBps: cfg?.liquidation_threshold_bps ?? 0 };
-    const fresh = price && await d.read<boolean>(oracle, "is_price_fresh", { asset }).catch(() => false);
-    return { config, price: price && { symbol, asset, price: Number(price.price) / 10 ** config.oraclePriceDecimals,
-      timestamp: Number(price.timestamp), writeTimestamp: Number(price.write_timestamp), fresh: Boolean(fresh),
-      stalenessThresholdSec: Number(threshold) } };
+    const fresh = price && await d.read<boolean>(oracle, "is_price_fresh", { asset }).catch(error => {
+      logReadFailure(oracle, "is_price_fresh", error, asset);
+      return false;
+    });
+    if (price && !fresh) console.warn("[stellar] Oracle price is not fresh", {
+      symbol, asset, timestamp: price.timestamp, stalenessThresholdSec: Number(threshold),
+    });
+    const quote = price ?? display;
+    const observation = quote && { symbol, asset, price: Number(quote.price) / 10 ** config.oraclePriceDecimals,
+      timestamp: Number(quote.timestamp), writeTimestamp: Number(quote.write_timestamp), fresh: Boolean(fresh),
+      stalenessThresholdSec: Number(threshold) };
+    return { config, price: fresh ? observation : null, observation };
   }));
   state.assets = assets.map(a => a.config);
   if (new Set(state.assets.map(a => a.symbol)).size !== assets.length) throw new ApiError(503, "Duplicate symbols in the configured token list");
   state.prices = assets.flatMap(a => a.price ? [a.price] : []);
+  state.displayPrices = assets.flatMap(({ observation }) => observation && !observation.fresh ? [observation] : []);
   const scale = 10 ** assets[0].config.tokenDecimals;
-  state.pool = { borrowAsset: "USDC", totalSupply: Number(supply) / scale, totalBorrowed: Number(borrowed) / scale,
-    availableLiquidity: Number(liquidity) / scale, utilizationBps: utilization, interestRateBps: rate, tvlUsd: Number(supply) / scale };
+  state.pool = { borrowAsset: assets[0].config.symbol, totalSupply: Number(supply) / scale, totalBorrowed: Number(borrowed) / scale,
+    availableLiquidity: Number(liquidity) / scale, utilizationBps: utilization, interestRateBps: rate, tvlUsd: Number(supply) / scale * (assets[0].price?.price ?? 0) };
   for (const pos of positions) {
     const holdings: Record<string, number> = {};
     for (const c of pos.collateral) {
@@ -102,22 +123,22 @@ export function invalidateSnapshot(deployment: Deployment) {
 async function buildSnapshot(d: Deployment, user: string | null) {
   let cached = shared.get(d);
   if (!cached || cached.until < Date.now()) {
-    cached = { until: Date.now() + (process.env.DATABASE_URL ? 0 : 8000), state: persistedCache(d, "public-state", 8000, () => publicState(d)) };
+    cached = { until: Date.now() + (process.env.DATABASE_URL ? 0 : 8000), state: persistedCache(d, "public-state-v3-pool-asset", 8000, () => publicState(d)) };
     shared.set(d, cached);
     const entry = cached;
     void entry.state.catch(() => { if (shared.get(d) === entry) shared.delete(d); });
   }
   const state = structuredClone(await cached.state);
   if (!user) return state;
-  const token = state.assets.find(a => a.symbol === "USDC")!;
+  const token = state.assets.find(a => a.symbol === state.pool.borrowAsset)!;
   const scale = 10 ** token.tokenDecimals;
   const hasCollateral = Object.values(state.holdings[user] ?? {}).some(amount => amount > 0);
   const [supply, debt, limit, collateral, health, balances] = await Promise.all([
     d.read<string>(pool, "get_user_supply", { user }),
     d.read<RawDebt>(pool, "get_debt", { user }),
-    hasCollateral ? d.read<string>(pool, "calculate_limit", { user }).catch(() => null) : "0",
-    hasCollateral ? d.read<string>(vault, "get_collateral_value", { user }).catch(() => null) : "0",
-    hasCollateral ? d.read<string>(vault, "get_health_factor", { user }).catch(() => null) : null,
+    hasCollateral ? d.read<string>(pool, "calculate_limit", { user }).catch(error => logReadFailure(pool, "calculate_limit", error)) : "0",
+    hasCollateral ? d.read<string>(vault, "get_collateral_value", { user }).catch(error => logReadFailure(vault, "get_collateral_value", error)) : "0",
+    hasCollateral ? d.read<string>(vault, "get_health_factor", { user }).catch(error => logReadFailure(vault, "get_health_factor", error)) : null,
     Promise.all(state.assets.map(async a => {
       try {
         const raw = await tokenRead<bigint>(d, a.asset, "balance", user);
@@ -148,5 +169,5 @@ async function buildSnapshot(d: Deployment, user: string | null) {
 }
 
 export async function loadSnapshot(d: Deployment, user: string | null) {
-  return user ? persistedCache(d, "wallet:" + user, 4000, () => buildSnapshot(d, user)) : buildSnapshot(d, user);
+  return user ? persistedCache(d, "wallet-v3-pool-asset:" + user, 4000, () => buildSnapshot(d, user)) : buildSnapshot(d, user);
 }

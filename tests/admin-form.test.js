@@ -74,8 +74,8 @@ test("all management actions exist in bindings, have descriptions, and encode gu
     const [tag, types] = Object.entries(shape.variants)[0]; data.set(`${path}.__tag`,tag); types.forEach((s,i) => fill(s,data,`${path}.${tag}.${i}`));
   }
   for (const [name, actions] of Object.entries(adminActions)) {
-    const contract = protocol({}).contracts.find(c => c.name === name);
-    const spec = new Spec(bindings[name]);
+    const contract = protocol({ ORACLE_ADAPTER_SPEC_VERSION: "2" }).contracts.find(c => c.name === name);
+    const spec = new Spec(name === "oracle-adapter" ? (await import("../lib/stellar/server/oracle-v2.json")).default : bindings[name]);
     assert.ok(actions.includes("set_admin"));
     const management = contract.methods.filter(m => /^(set_|add_|remove_|pause|unpause|upgrade$|finalize_upgrade$|migrate|write_prices$)/.test(m.method));
     for (const m of management) assert.ok(actions.includes(m.method), `Missing management action ${name}.${m.method}`);

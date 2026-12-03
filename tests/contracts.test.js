@@ -135,7 +135,10 @@ test("an unavailable oracle leaves debt and wallet balances readable", async () 
       const values = { symbol: "USDC", name: "USD Coin", decimals: 7, balance: 1250000n };
       return { _parsed: true, transactionData: new SorobanDataBuilder(), result: { retval: method === "decimals" ? xdr.ScVal.scvU32(7) : nativeToScVal(values[method]) } };
     } },
+    contracts: [{ name: "oracle-adapter", methods: [{ method: "get_display_price" }] }],
     async read(_contract, method) {
+      if (method === "get_price") throw new Error("Error(Contract, #13)");
+      if (method === "get_display_price") return { price: "10000001", timestamp: "10", write_timestamp: "20" };
       const data = {
         get_borrow_asset: contract, get_all_positions: [{ user, collateral: [{ asset: contract, amount: "5000000" }] }],
         get_total_supply: "10000000", get_total_borrowed: "4", get_available_liquidity: "6000000",
@@ -155,6 +158,9 @@ test("an unavailable oracle leaves debt and wallet balances readable", async () 
   assert.equal(state.borrowAvailable[user], null);
   assert.equal(state.wallets[user].USDC, 0.125);
   assert.deepEqual(state.prices, []);
+  assert.equal(state.displayPrices[0].timestamp, 10);
+  assert.equal(state.displayPrices[0].price, 1.0000001);
+  assert.equal(state.displayPrices[0].fresh, false);
   assert.equal(state.debts[user].totalRaw, "4");
   assert.deepEqual(state.vaultRisk[user], { collateralUsd: null, healthFactor: null });
   limit = "1000000";
@@ -191,6 +197,24 @@ test("snapshot reads the USDC price from the contract oracle", async () => {
   assert.equal(state.prices[0].price, 1);
   assert.equal(state.prices[0].symbol, "USDC");
   assert.equal(state.prices[0].fresh, true);
+  const ustry = StrKey.encodeContract(Buffer.alloc(32, 3));
+  const registry = protocol({ COLLATERAL_VAULT_ID: contract }, {
+    async getLedgerEntries(key) {
+      assert.equal(key.contractData.key.vec[0].sym.toString(), "SupportedAssets");
+      return { entries: [{ val: { type: "contractData", contractData: {
+        val: xdr.ScVal.scvVec([nativeToScVal(ustry, { type: "address" })]),
+      } } }] };
+    },
+  });
+  const discovered = await loadSnapshot({ ...fixture, supportedAssetIds: registry.supportedAssetIds,
+    connection: { async simulateTransaction(tx) {
+      const call = tx.operations[0].func.invokeContract;
+      if (call.functionName.toString() === "symbol" && call.contractAddress.contractId.toString("hex") === Buffer.alloc(32, 3).toString("hex"))
+        return { _parsed: true, transactionData: new SorobanDataBuilder(), result: { retval: nativeToScVal("USTRY") } };
+      return fixture.connection.simulateTransaction(tx);
+    } },
+  }, null);
+  assert.equal(discovered.assets.find(asset => asset.symbol === "USTRY")?.supported, true);
 });
 
 test("admin catalog exposes configured contract admins and supported management operations", async () => {
@@ -204,4 +228,51 @@ test("admin catalog exposes configured contract admins and supported management 
   const response = await handle(new Request("http://localhost/api/v1/admins"), ["admins"], deployment);
   assert.deepEqual(await response.json(), [{ contract: "lending-pool", address: user,
     actions: [{ method: "pause_operation", args: { reason: "symbol" } }] }]);
+});
+
+test("new oracle provider choices require explicit v2 deployment configuration", () => {
+  const old = protocol({});
+  const next = protocol({ ORACLE_ADAPTER_SPEC_VERSION: "2" });
+  const methods = deployment => deployment.contracts.find(c => c.name === "oracle-adapter").methods;
+  assert.equal(methods(old).some(m => m.method === "get_display_price"), false);
+  assert.equal(methods(next).some(m => m.method === "get_display_price"), true);
+  const sources = methods(next).find(m => m.method === "set_price_sources").args.sources.list.variants;
+  assert.deepEqual(Object.keys(sources).sort(), ["RedStone", "Reflector"]);
+  assert.equal(methods(next).some(m => ["pause", "unpause"].includes(m.method)), false);
+});
+
+
+test("EURC pool discovers its token and scales balances, debt, liquidity and USD TVL", async () => {
+  const { loadSnapshot } = await import("../lib/stellar/server/snapshot");
+  const eurc = StrKey.encodeContract(Buffer.alloc(32, 9));
+  const fixture = {
+    networkPassphrase: Networks.TESTNET, collateralIds: [],
+    connection: { async simulateTransaction(tx) {
+      const method = tx.operations[0].func.invokeContract.functionName.toString();
+      const values = { symbol: "EURC", name: "Euro Coin", balance: 125000000n };
+      return { _parsed: true, transactionData: new SorobanDataBuilder(),
+        result: { retval: method === "decimals" ? xdr.ScVal.scvU32(6) : nativeToScVal(values[method]) } };
+    } },
+    async read(_contract, method) {
+      return {
+        get_borrow_asset: eurc, get_all_positions: [], get_total_supply: "1000000000",
+        get_total_borrowed: "200000000", get_available_liquidity: "800000000",
+        get_utilization_bps: 2000, get_interest_rate_bps: 500, get_staleness_threshold: "60",
+        is_supported_asset: false, get_price_sources: { target_decimals: 6 },
+        get_price: { price: "1100000", timestamp: "100", write_timestamp: "101" },
+        is_price_fresh: true, is_operation_paused: false, get_user_supply: "50000000",
+        get_debt: { principal: "10000000", accrued_interest: "500000", interest_rate_bps: 500, last_accrual_at: "100" },
+      }[method];
+    },
+  };
+  const state = await loadSnapshot(fixture, user);
+  assert.equal(state.pool.borrowAsset, "EURC");
+  assert.equal(state.pool.totalSupply, 1000);
+  assert.equal(state.pool.availableLiquidity, 800);
+  assert.equal(state.pool.tvlUsd, 1100);
+  assert.equal(state.wallets[user].EURC, 125);
+  assert.equal(state.supplies[user], 50);
+  assert.equal(state.debts[user].total, 10.5);
+  assert.equal(state.debts[user].totalRaw, "10500000");
+  assert.equal(state.prices[0].price, 1.1);
 });

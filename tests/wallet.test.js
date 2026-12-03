@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { emptySnapshot } from "../lib/protocol/types";
 
-test("vault deposit signs the exact raw amount and waits for confirmation", async () => {
+for (const symbol of ["USDC", "EURC"]) test(`${symbol} pool signs the configured token with exact precision`, async () => {
   const account = "test-wallet";
   const network = "Test SDF Network ; September 2015";
   const signed = [];
@@ -18,7 +18,9 @@ test("vault deposit signs the exact raw amount and waits for confirmation", asyn
   const { createHttpClient } = await import("../lib/protocol/http/adapter");
   const client = createHttpClient();
   const state = emptySnapshot();
-  state.assets = [{ symbol: "USDC", asset: "borrow-token", tokenDecimals: 7 }, { symbol: "CETES", asset: "collateral-token", tokenDecimals: 7 }];
+  state.pool.borrowAsset = symbol;
+  const decimals = symbol === "EURC" ? 6 : 7;
+  state.assets = [{ symbol, asset: "borrow-token", tokenDecimals: decimals }, { symbol: "CETES", asset: "collateral-token", tokenDecimals: 7 }];
   const requests = [];
   const originalFetch = globalThis.fetch;
   const originalWindow = globalThis.window;
@@ -43,8 +45,10 @@ test("vault deposit signs the exact raw amount and waits for confirmation", asyn
     expect(signed).toEqual([{ xdr: "unsigned-envelope", address: account, networkPassphrase: network }]);
     expect(requests[2].body).toEqual({ signedXdr: "signed-envelope" });
     expect(result.txHash).toBe("transaction-hash");
-    await client.pool.borrow(account, "USDC", "4");
-    expect(requests.find(r => r.url.endsWith("/borrow/prepare")).body.args.amount).toBe("40000000");
+    await client.pool.borrow(account, symbol, "4");
+    expect(requests.find(r => r.url.endsWith("/borrow/prepare")).body.args.amount).toBe(String(4 * 10 ** decimals));
+    expect(requests.find(r => r.url.endsWith("/borrow/prepare")).body.args.asset).toBe("borrow-token");
+    expect(() => client.pool.borrow(account, "WRONG", "4")).toThrow("does not match");
     await client.adminWrite("lending-pool", "pause_operation", account, { operation: { tag: "Borrow" }, reason: "Maintenance" });
     expect(requests.find(r => r.url.endsWith("/pause_operation/prepare")).body.source).toBe(account);
     expect(signed).toHaveLength(3);

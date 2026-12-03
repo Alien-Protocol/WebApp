@@ -28,7 +28,9 @@ const WEB3_ICONS: Record<string, Web3Entry> = {
 
 // CETES artwork matching the supplied reference, stored locally for reliable display.
 // Source: https://assets.coingecko.com/coins/images/37855/standard/cetes.png
-const LOCAL_ASSET_LOGOS: Record<string, string> = { CETES: "/cetes.png" };
+// USTRY artwork supplied by the user:
+// https://icons.llamao.fi/icons/rwa/ustry?w=48&h=48
+const LOCAL_ASSET_LOGOS: Record<string, string> = { CETES: "/cetes.png", USTRY: "/ustry.webp" };
 
 const RWA_FALLBACK: Record<string, (size: number) => ReactNode> = {
   tBILL: (s) => <TbillLogo size={s} />,

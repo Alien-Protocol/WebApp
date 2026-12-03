@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
-import { formatUsd, parseAmount } from "@/lib/format";
+import { formatAmount, parseAmount } from "@/lib/format";
 import { ADDRESSES } from "@/lib/protocol/constants";
 import { supplierApyPct } from "@/lib/protocol/math";
 import { pool } from "@/lib/protocol";
@@ -21,11 +21,15 @@ export default function LendPage() {
   const { isConnected, address } = useWallet();
   const state = useProtocolState();
   const { execute } = useTx();
+  const symbol = state.pool.borrowAsset;
+  const token = state.assets.find(a => a.symbol === symbol);
+  const tokenPrice = state.prices.find(p => p.symbol === symbol && p.fresh)?.price;
+  const tokenText = (value: number) => `${formatAmount(value)} ${symbol}`;
   const user = address ?? ADDRESSES.you;
   const [amount, setAmount] = useState("");
   const n = parseAmount(amount);
   const supplied = state.supplies[user] ?? 0;
-  const wallet = state.wallets[user]?.USDC;
+  const wallet = state.wallets[user]?.[symbol];
   const cap = Math.min(supplied, state.pool.availableLiquidity);
   const supplyPaused = state.pause.pool.supply;
   const withdrawPaused = state.pause.pool.withdrawLiquidity;
@@ -35,16 +39,16 @@ export default function LendPage() {
     <div className="space-y-6">
       <PageHeader
         kicker="Earn"
-        title="Lend USDC"
-        description="Supply USDC to the pool and earn yield from borrowers."
+        title={`Lend ${symbol}`}
+        description={`Supply ${symbol} to the pool and earn yield from borrowers.`}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Total supply" value={formatUsd(state.pool.totalSupply)} accent="violet" />
-        <MetricCard label="Total borrowed" value={formatUsd(state.pool.totalBorrowed)} accent="red" />
+        <MetricCard label="Total supply" value={tokenText(state.pool.totalSupply)} accent="violet" />
+        <MetricCard label="Total borrowed" value={tokenText(state.pool.totalBorrowed)} accent="red" />
         <MetricCard
           label="Available liquidity"
-          value={formatUsd(state.pool.availableLiquidity)}
+          value={tokenText(state.pool.availableLiquidity)}
           accent="cyan"
         />
         <GlassCard>
@@ -55,7 +59,7 @@ export default function LendPage() {
       {!isConnected ? (
         <EmptyState
           title="Connect to supply"
-          body="Provide USDC to the pool. Withdrawals are capped by your supply and available liquidity."
+          body={`Provide ${symbol} to the pool. Withdrawals are capped by your supply and available liquidity.`}
           action={<ConnectWalletButton />}
         />
       ) : (
@@ -68,13 +72,13 @@ export default function LendPage() {
               </TabsList>
               <TabsContent value="supply" className="mt-4 space-y-4">
                 <AmountInput
-                  symbol="USDC"
-                  asset={state.assets.find(a => a.symbol === "USDC")?.asset}
+                  symbol={symbol}
+                  asset={token?.asset}
                   value={amount}
                   onChange={setAmount}
                   maxLabel="Balance"
                   max={wallet}
-                  usdPrice={1}
+                  usdPrice={tokenPrice}
                   disabled={supplyPaused}
                 />
                 <Button
@@ -84,10 +88,10 @@ export default function LendPage() {
                     execute(
                       {
                         title: "Supply",
-                        detail: `Supply ${amount} USDC to the lending pool.`,
+                        detail: `Supply ${amount} ${symbol} to the lending pool.`,
                       },
                       () => pool.supply(user, amount),
-                      `Supplied ${amount} USDC`,
+                      `Supplied ${amount} ${symbol}`,
                     )
                   }
                 >
@@ -96,18 +100,18 @@ export default function LendPage() {
               </TabsContent>
               <TabsContent value="withdraw" className="mt-4 space-y-4">
                 <AmountInput
-                  symbol="USDC"
-                  asset={state.assets.find(a => a.symbol === "USDC")?.asset}
+                  symbol={symbol}
+                  asset={token?.asset}
                   value={amount}
                   onChange={setAmount}
                   maxLabel="Available to withdraw"
                   max={cap}
-                  usdPrice={1}
+                  usdPrice={tokenPrice}
                   disabled={withdrawPaused}
                 />
                 <p className="text-xs text-white/40">
-                  Cap is min(your supply {formatUsd(supplied)}, available{" "}
-                  {formatUsd(state.pool.availableLiquidity)}).
+                  Cap is min(your supply {tokenText(supplied)}, available{" "}
+                  {tokenText(state.pool.availableLiquidity)}).
                 </p>
                 <Button
                   type="button"
@@ -116,10 +120,10 @@ export default function LendPage() {
                     execute(
                       {
                         title: "Withdraw liquidity",
-                        detail: `Withdraw ${amount} USDC from pool liquidity.`,
+                        detail: `Withdraw ${amount} ${symbol} from pool liquidity.`,
                       },
                       () => pool.withdrawLiquidity(user, amount),
-                      `Withdrew ${amount} USDC liquidity`,
+                      `Withdrew ${amount} ${symbol} liquidity`,
                     )
                   }
                 >
@@ -132,7 +136,7 @@ export default function LendPage() {
           <GlassCard>
             <h2 className="font-orbitron text-base tracking-wide">Your supply</h2>
             <p className="mt-3 font-sans text-3xl font-semibold tabular-nums">
-              {formatUsd(supplied)}
+              {tokenText(supplied)}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-white/50">
               Estimated supplier APY {apy.toFixed(2)}% · borrower APR{" "}

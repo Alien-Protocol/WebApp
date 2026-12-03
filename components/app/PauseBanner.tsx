@@ -17,9 +17,9 @@ export function PauseBanner() {
 }
 
 export function StaleOracleBanner() {
-  const { prices, oraclePaused } = useProtocolState();
-  const stale = prices.filter((p) => !p.fresh);
-  return <ToastNotice message={stale.length || oraclePaused
-    ? `${oraclePaused ? "Price updates paused. " : ""}${stale.length ? `Stale feeds: ${stale.map(p => p.symbol).join(", ")}. Borrow against those assets is blocked.` : ""}`
+  const { prices, displayPrices = [] } = useProtocolState();
+  const stale = [...prices, ...displayPrices].filter((p) => !p.fresh);
+  return <ToastNotice message={stale.length
+    ? `Stale feeds: ${stale.map(p => p.symbol).join(", ")}. Borrow against those assets is blocked.`
     : null} />;
 }

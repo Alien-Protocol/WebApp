@@ -55,7 +55,7 @@ export type LiquidationResult = {
 };
 
 export type PoolStats = {
-  borrowAsset: "USDC";
+  borrowAsset: string;
   interestRateBps: number;
   totalSupply: number;
   totalBorrowed: number;
@@ -145,13 +145,14 @@ export type ProtocolSnapshot = {
   pause: PauseFlags;
   assets: AssetConfig[];
   prices: PriceData[];
+  /** Last known observations for display only; never used for lending decisions. */
+  displayPrices?: PriceData[];
   holdings: Record<string, VaultHoldings>;
   debts: Record<string, Debt>;
   supplies: Record<string, number>;
   wallets: Record<string, WalletBalances>;
   pool: PoolStats;
   events: ProtocolEvent[];
-  oraclePaused: boolean;
   stalenessThresholdSec: number;
   feeders: string[];
   analytics: ProtocolAnalytics;
@@ -202,7 +203,6 @@ export function emptySnapshot(): ProtocolSnapshot {
       tvlUsd: 0,
     },
     events: [],
-    oraclePaused: false,
     stalenessThresholdSec: 3600,
     feeders: [],
     analytics: {

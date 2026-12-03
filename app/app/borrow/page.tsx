@@ -5,14 +5,14 @@ import { AmountInput } from "@/components/app/AmountInput";
 import { ConnectWalletButton } from "@/components/app/ConnectWalletButton";
 import { EmptyState } from "@/components/app/EmptyState";
 import { GlassCard, MetricCard } from "@/components/app/MetricCard";
-import { PreviewPanel, hfText, usdText } from "@/components/app/PreviewPanel";
+import { PreviewPanel, hfText } from "@/components/app/PreviewPanel";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
-import { formatAmount, formatUsd, parseAmount } from "@/lib/format";
+import { formatAmount, parseAmount } from "@/lib/format";
 import { ADDRESSES } from "@/lib/protocol/constants";
 import {
   borrowLimitRemaining,
@@ -32,12 +32,16 @@ export default function BorrowPage() {
   const { isConnected, address } = useWallet();
   const state = useProtocolState();
   const { execute } = useTx();
+  const symbol = state.pool.borrowAsset;
+  const token = state.assets.find(a => a.symbol === symbol);
+  const tokenPrice = state.prices.find(p => p.symbol === symbol && p.fresh)?.price;
+  const tokenText = (value: number) => `${formatAmount(value)} ${symbol}`;
   const user = address ?? ADDRESSES.you;
   const [amount, setAmount] = useState("");
   const n = parseAmount(amount);
   const pos = derivePosition(user, state);
   const debt = state.debts[user];
-  const limit = state.borrowAvailable ? state.borrowAvailable[user] : borrowLimitRemaining(pos.collateral, state.assets, debt?.total ?? 0);
+  const limit = state.borrowAvailable ? state.borrowAvailable[user] : (tokenPrice ? borrowLimitRemaining(pos.collateral, state.assets, (debt?.total ?? 0) * tokenPrice) / tokenPrice : null);
   const weighted = weightedLiqUsd(pos.collateral, state.assets);
   const borrowPaused = state.pause.pool.borrow || state.pause.vault.borrow;
   const repayPaused = state.pause.pool.repay;
@@ -45,24 +49,26 @@ export default function BorrowPage() {
     const p = priceOf(c.symbol, state.prices);
     return !p?.fresh;
   });
-  const usdcStale = priceOf("USDC", state.prices)?.fresh === false;
-  const oracleBlocked = limit == null || staleForUser || usdcStale || state.oraclePaused;
-  const nextBorrowHf = previewHfAfterBorrow(weighted, debt?.total ?? 0, n);
-  const nextLtv = ltvPct(pos.collateralValueUsd, (debt?.total ?? 0) + n);
+  const tokenStale = !priceOf(symbol, state.prices)?.fresh;
+  const oracleBlocked = limit == null || staleForUser || tokenStale;
+  const nextBorrowHf = previewHfAfterBorrow(weighted, (debt?.total ?? 0) * (tokenPrice ?? 0), n * (tokenPrice ?? 0));
+  const nextLtv = ltvPct(pos.collateralValueUsd, ((debt?.total ?? 0) + n) * (tokenPrice ?? 0));
+  const risk = state.vaultRisk?.[user];
+  const health = risk ? risk.healthFactor : pos.healthFactor;
   const repaySplit = debt
     ? splitRepay(Math.min(n, debt.total), debt)
     : { interestPaid: 0, principalPaid: 0 };
-  const nextRepayHf = previewHfAfterRepay(weighted, debt?.total ?? 0, n);
-  const usdcDecimals = state.assets.find(a => a.symbol === "USDC")?.tokenDecimals ?? 7;
-  const repayDust = leavesDust(amount, debt?.totalRaw, usdcDecimals);
-  const maxRepay = repayMax(debt, state.wallets[user]?.USDC ?? 0, usdcDecimals);
+  const nextRepayHf = previewHfAfterRepay(weighted, (debt?.total ?? 0) * (tokenPrice ?? 0), n * (tokenPrice ?? 0));
+  const tokenDecimals = token?.tokenDecimals ?? 7;
+  const repayDust = leavesDust(amount, debt?.totalRaw, tokenDecimals);
+  const maxRepay = repayMax(debt, state.wallets[user]?.[symbol] ?? 0, tokenDecimals);
   const repayAmount = debt && n >= debt.total && Number(maxRepay) > n ? maxRepay : amount;
 
   if (!isConnected) {
     return (
       <EmptyState
         title="Connect to borrow"
-        body="Borrow USDC against vault collateral. Repay applies interest first, then principal."
+        body={`Borrow ${symbol} against vault collateral. Repay applies interest first, then principal.`}
         action={<ConnectWalletButton />}
       />
     );
@@ -73,13 +79,13 @@ export default function BorrowPage() {
       <PageHeader
         kicker="Credit"
         title="Borrow / repay"
-        description="Borrow USDC against your vault collateral, or repay outstanding debt."
+        description={`Borrow ${symbol} against your vault collateral, or repay outstanding debt.`}
       />
 
       <ToastNotice message={state.borrowUnavailableReason?.[user]} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Available to borrow" value={limit == null ? "—" : formatUsd(limit)}  />
-        <MetricCard label="Your debt" value={`${formatAmount(debt?.total ?? 0)} USDC`} />
+        <MetricCard label="Available to borrow" value={limit == null ? "—" : tokenText(limit)}  />
+        <MetricCard label="Your debt" value={`${formatAmount(debt?.total ?? 0)} ${symbol}`} />
         <MetricCard
           label="APR"
           value={`${(state.pool.interestRateBps / 100).toFixed(2)}%`}
@@ -95,26 +101,26 @@ export default function BorrowPage() {
         <TabsContent value="borrow" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <GlassCard className="space-y-4">
-              <ToastNotice message={oracleBlocked && (staleForUser || usdcStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote.")} />
+              <ToastNotice message={oracleBlocked && (staleForUser || tokenStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote.")} />
               <AmountInput
-                symbol="USDC"
-                asset={state.assets.find(a => a.symbol === "USDC")?.asset}
+                symbol={symbol}
+                asset={token?.asset}
                 value={amount}
                 onChange={setAmount}
                 maxLabel="Available to borrow"
                 max={limit ?? undefined}
-                usdPrice={1}
+                usdPrice={tokenPrice}
                 disabled={borrowPaused || oracleBlocked}
               />
               <PreviewPanel
                 rows={[
-                  { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextBorrowHf) },
+                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || staleForUser || tokenStale ? "—" : hfText(nextBorrowHf) },
                   {
                     label: "Debt vs. collateral",
-                    before: staleForUser ? "—" : `${ltvPct(pos.collateralValueUsd, debt?.total ?? 0).toFixed(1)}%`,
+                    before: staleForUser ? "—" : `${ltvPct(pos.collateralValueUsd, (debt?.total ?? 0) * (tokenPrice ?? 0)).toFixed(1)}%`,
                     after: staleForUser ? "—" : `${nextLtv.toFixed(1)}%`,
                   },
-                  { label: "Debt", before: usdText(debt?.total ?? 0), after: usdText((debt?.total ?? 0) + n) },
+                  { label: "Debt", before: tokenText(debt?.total ?? 0), after: tokenText((debt?.total ?? 0) + n) },
                 ]}
               />
               <Button
@@ -124,10 +130,10 @@ export default function BorrowPage() {
                   execute(
                     {
                       title: "Borrow",
-                      detail: `Borrow ${amount} USDC against your collateral.`,
+                      detail: `Borrow ${amount} ${symbol} against your collateral.`,
                     },
-                    () => pool.borrow(user, "USDC", amount),
-                    `Borrowed ${amount} USDC`,
+                    () => pool.borrow(user, symbol, amount),
+                    `Borrowed ${amount} ${symbol}`,
                   )
                 }
               >
@@ -149,32 +155,32 @@ export default function BorrowPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <GlassCard className="space-y-4">
               <AmountInput
-                symbol="USDC"
-                asset={state.assets.find(a => a.symbol === "USDC")?.asset}
+                symbol={symbol}
+                asset={token?.asset}
                 value={amount}
                 onChange={setAmount}
                 maxLabel="Available to repay"
                 max={Number(maxRepay)}
                 maxValue={maxRepay}
-                usdPrice={1}
+                usdPrice={tokenPrice}
                 disabled={repayPaused}
               />
               <PreviewPanel
                 rows={[
-                  { label: "Health factor", before: staleForUser ? "—" : hfText(pos.healthFactor), after: staleForUser ? "—" : hfText(nextRepayHf) },
+                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || staleForUser || tokenStale ? "—" : hfText(nextRepayHf) },
                   {
                     label: "Debt",
-                    before: usdText(debt?.total ?? 0),
-                    after: usdText(Math.max(0, (debt?.total ?? 0) - n)),
+                    before: tokenText(debt?.total ?? 0),
+                    after: tokenText(Math.max(0, (debt?.total ?? 0) - n)),
                   },
                 ]}
               />
               {n > 0 && (
                 <p className="text-sm text-white/65">
-                  Payment allocation: {formatUsd(repaySplit.interestPaid)} interest, then {formatUsd(repaySplit.principalPaid)} principal.
+                  Payment allocation: {tokenText(repaySplit.interestPaid)} interest, then {tokenText(repaySplit.principalPaid)} principal.
                 </p>
               )}
-              <ToastNotice message={repayDust && "That payment would leave less than 1 USDC of debt. Repay less or pay the full balance."} />
+              <ToastNotice message={repayDust && `That payment would leave less than 1 ${symbol} of debt. Repay less or pay the full balance.`} />
               <Button
                 type="button"
                 disabled={repayPaused || n <= 0 || repayDust}
@@ -182,7 +188,7 @@ export default function BorrowPage() {
                   execute(
                     {
                       title: "Repay",
-                      detail: `Repay up to ${repayAmount} USDC. The contract caps payment at the debt owed.`,
+                      detail: `Repay up to ${repayAmount} ${symbol}. The contract caps payment at the debt owed.`,
                     },
                     () => pool.repay(user, repayAmount),
                     "Repayment confirmed",
@@ -195,11 +201,11 @@ export default function BorrowPage() {
             <GlassCard>
               <h2 className="font-orbitron text-base tracking-wide">Notes</h2>
               <p className="mt-3 text-sm text-white/75">
-                Interest due <strong className="text-amber-300 tabular-nums">{formatUsd(debt?.accruedInterest ?? 0)}</strong>
-                {" · "}Principal <strong className="text-white tabular-nums">{formatUsd(debt?.principal ?? 0)}</strong>
+                Interest due <strong className="text-amber-300 tabular-nums">{tokenText(debt?.accruedInterest ?? 0)}</strong>
+                {" · "}Principal <strong className="text-white tabular-nums">{tokenText(debt?.principal ?? 0)}</strong>
               </p>
               <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-white/55">
-                <li>Repay in USDC. Each payment covers accrued interest first, then reduces your principal.</li>
+                <li>Repay in {symbol}. Each payment covers accrued interest first, then reduces your principal.</li>
                 <li>Max adds room for accrued interest when your wallet balance allows. The contract only transfers the amount actually owed.</li>
               </ul>
             </GlassCard>

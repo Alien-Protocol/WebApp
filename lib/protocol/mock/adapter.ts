@@ -292,7 +292,7 @@ export const pool = {
     return run(() => getState().pool.utilizationBps);
   },
 
-  borrow(user: string, _asset: "USDC", amount: number) {
+  borrow(user: string, _asset: string, amount: number) {
     return run(() => {
       requirePoolOp("borrow");
       requireVaultOp("borrow");
@@ -307,7 +307,7 @@ export const pool = {
         return p && !p.fresh;
       });
       const usdc = priceOf("USDC", s.prices);
-      if (stale || (usdc && !usdc.fresh) || s.oraclePaused) {
+      if (stale || (usdc && !usdc.fresh)) {
         throw new ProtocolError("Oracle feed stale");
       }
       const limit = borrowLimitRemaining(
@@ -612,12 +612,6 @@ export const admin = {
         a.symbol === symbol ? { ...a, ...patch } : a,
       ),
     }));
-    return Promise.resolve();
-  },
-
-  setOraclePaused(paused: boolean) {
-    setState((s) => ({ ...s, oraclePaused: paused }));
-    if (paused) emit("OperationPaused", "oracle", { note: "Oracle updates" });
     return Promise.resolve();
   },
 

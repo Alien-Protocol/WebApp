@@ -18,9 +18,9 @@ import { useEffect, type ReactNode } from "react";
 
 const NAV = [
   { href: "/app", label: "Dashboard" },
+  { href: "/app/borrow", label: "Borrow" },
   { href: "/app/vault", label: "Vault" },
   { href: "/app/lend", label: "Lend" },
-  { href: "/app/borrow", label: "Borrow" },
   { href: "/app/activity", label: "Activity" },
 ];
 

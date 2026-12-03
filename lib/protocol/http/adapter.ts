@@ -46,7 +46,7 @@ export function createHttpClient() {
   function emit() { listeners.forEach(listener => listener()); }
 
   // Keep recent views in this tab so returning to a page can paint immediately.
-  const cacheKey = () => "alien:state:v2:" + appConfig.stellarNetwork + ":" + (user ?? "public");
+  const cacheKey = () => "alien:state:pool-asset-v3:" + appConfig.stellarNetwork + ":" + (user ?? "public");
   function restore() {
     try {
       const data = JSON.parse(sessionStorage.getItem(cacheKey()) ?? "null");
@@ -136,7 +136,7 @@ export function createHttpClient() {
     }
     throw new Error("Confirmation is still pending. Check Stellar Expert before retrying: " + hash);
   }
-  const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, "USDC", amount);
+  const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, snapshot.pool.borrowAsset, amount);
   return {
     async loadAllActivity() {
       const version = revision;
@@ -188,13 +188,23 @@ export function createHttpClient() {
       return () => { listeners.delete(listener); if (!listeners.size) { clearInterval(timer); timer = undefined; } };
     },
     vault: {
+      async isWithdrawalSafe(user: string, symbol: string, amount: string) {
+        const config = snapshot.assets.find(asset => asset.symbol === symbol);
+        if (!config?.supported) return false;
+        const args = { user, asset: config.asset, amount: rawAmount(amount, config.tokenDecimals) };
+        const response = await request<{ result: boolean }>("contracts/collateral-vault/is_withdrawal_safe/read", { args });
+        return response.result;
+      },
       deposit: (user: string, symbol: string, amount: string) => write("collateral-vault", "deposit", user, symbol, amount),
       withdraw: (user: string, symbol: string, amount: string) => write("collateral-vault", "withdraw", user, symbol, amount),
     },
     pool: {
       supply: (u: string, a: string) => pool("supply", u, a),
       withdrawLiquidity: (u: string, a: string) => pool("withdraw_liquidity", u, a),
-      borrow: (u: string, _asset: "USDC", a: string) => pool("borrow", u, a),
+      borrow: (u: string, asset: string, a: string) => {
+        if (asset !== snapshot.pool.borrowAsset) throw new Error("The selected asset does not match the lending pool");
+        return pool("borrow", u, a);
+      },
       repay: (u: string, a: string) => pool("repay", u, a),
     },
   };

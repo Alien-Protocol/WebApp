@@ -324,7 +324,6 @@ export function createSeed(): ProtocolSnapshot {
     wallets,
     pool,
     events,
-    oraclePaused: false,
     stalenessThresholdSec: staleThreshold,
     feeders: [ADDRESSES.feeder1, ADDRESSES.feeder2],
     analytics: {

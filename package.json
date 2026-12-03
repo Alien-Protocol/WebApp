@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node scripts/db.mjs --migrate",
-    "db:check": "node scripts/db.mjs"
+    "db:check": "node scripts/db.mjs",
+    "oracle:check": "node scripts/oracle-check.mjs"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "^2.6.0",

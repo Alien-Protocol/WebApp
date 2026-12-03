@@ -19,6 +19,8 @@ import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
 export default function DashboardPage() {
   const { isConnected, address } = useWallet();
   const state = useProtocolState();
+  const symbol = state.pool.borrowAsset;
+  const tokenText = (value: number) => `${formatAmount(value)} ${symbol}`;
   const user = address ?? ADDRESSES.you;
   const pos = derivePosition(user, state);
   const debt = state.debts[user];
@@ -37,11 +39,12 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <ToastNotice message={isConnected && collateralUsd == null && "Price unavailable for your collateral"} />
+      <ToastNotice message={isConnected && collateral.cached && "Collateral estimates include stale oracle prices."} />
       <ToastNotice message={isConnected && limit == null && (state.borrowUnavailableReason?.[user] ?? "Pool could not quote this position")} />
       <PageHeader
         kicker="Portfolio"
         title="Your position"
-        description="Deposit RWA collateral, borrow USDC, or earn by supplying liquidity."
+        description={`Deposit RWA collateral, borrow ${symbol}, or earn by supplying liquidity.`}
       />
 
       <div className="grid gap-3 xl:grid-cols-3">
@@ -52,15 +55,15 @@ export default function DashboardPage() {
           />
           <MetricCard
             label="Total debt"
-            value={isConnected ? `${formatAmount(debt?.total ?? 0)} USDC` : "—"}
+            value={isConnected ? tokenText(debt?.total ?? 0) : "—"}
           />
           <MetricCard
             label="Borrow available"
-            value={isConnected ? limit == null ? "—" : formatUsd(limit) : "—"}
+            value={isConnected ? limit == null ? "—" : tokenText(limit) : "—"}
           />
           <MetricCard
             label="Your supply"
-            value={isConnected ? formatUsd(supply) : "—"}
+            value={isConnected ? tokenText(supply) : "—"}
           />
         </div>
         <GlassCard className="space-y-4">
@@ -95,15 +98,15 @@ export default function DashboardPage() {
           <tbody>{!isConnected || !collateral.holdings.length ? (
             <tr><td colSpan={4} className="py-4 text-white/55">{isConnected ? "No collateral deposited." : "Connect your wallet to view collateral."}</td></tr>
           ) : collateral.holdings.map(asset => {
-            const price = state.prices.find(p => p.asset === asset.asset);
+            const price = asset.price;
             return <tr key={asset.asset} className="border-t border-white/10">
               <th scope="row" data-label="Asset" className="py-3 text-left">
                 <span className="inline-flex items-center gap-2"><AssetIcon symbol={asset.symbol} asset={asset.asset} size={24} />{asset.symbol}</span>
               </th>
               <td data-label="Deposited" className="text-right tabular-nums">{formatAmount(asset.amount)}</td>
               <td data-label="Unit price" className="text-right tabular-nums">{price ? <>{price.price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 8 })}
-                <span className="block text-xs text-white/50">{price.fresh ? "Updated" : "Stale"} · <RelativeTime at={price.timestamp} /></span>
-              </> : "—"}</td>
+                <span className="block text-xs text-white/50">{asset.cached ? "Stale price" : "Updated"} · <RelativeTime at={price.timestamp} /></span>
+              </> : "Price unavailable"}</td>
               <td data-label="Value" className="text-right tabular-nums">{asset.valueUsd == null ? "—" : formatUsd(asset.valueUsd)}</td>
             </tr>;
           })}</tbody>

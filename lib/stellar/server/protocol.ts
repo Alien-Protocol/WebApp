@@ -1,7 +1,8 @@
-import { Networks, rpc, StrKey } from "@stellar/stellar-sdk";
+import { Address, Networks, rpc, scValToNative, StrKey, xdr } from "@stellar/stellar-sdk";
 import type { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { Client, Spec } from "@stellar/stellar-sdk/contract";
 import bindings from "./specifications.json";
+import oracleV2 from "./oracle-v2.json";
 import { ApiError, decode, fields, invalid, jsonValue } from "./wire";
 
 const quoteMethods = new Set(["can_originate", "health_factor_for_debt", "read_prices",
@@ -11,7 +12,8 @@ export function protocol(env: NodeJS.ProcessEnv, server?: rpc.Server) {
   const rpcUrl = env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
   const networkPassphrase = env.STELLAR_NETWORK_PASSPHRASE || Networks.TESTNET;
   const connection = server ?? new rpc.Server(rpcUrl, { allowHttp: new URL(rpcUrl).protocol === "http:" });
-  const contracts = Object.entries(bindings).map(([name, entries]) => {
+  const contracts = Object.entries(bindings).map(([name, originalEntries]) => {
+    const entries = name === "oracle-adapter" && env.ORACLE_ADAPTER_SPEC_VERSION === "2" ? oracleV2 : originalEntries;
     const variable = name.toUpperCase().replaceAll("-", "_") + "_ID";
     const contractId = env[variable];
     if (contractId && !StrKey.isValidContract(contractId)) throw new Error("Invalid " + variable);
@@ -38,7 +40,7 @@ export function protocol(env: NodeJS.ProcessEnv, server?: rpc.Server) {
         if (!sim) throw new ApiError(502, "RPC returned no simulation");
         if (rpc.Api.isSimulationError(sim)) {
           if (name === "lending-pool" && (method === "repay" || method === "repay_for") && /Error\(Contract, #19\)/.test(sim.error))
-            throw new ApiError(422, "This repayment would leave less than 1 USDC of debt. Repay less or pay the full balance, allowing for accrued interest.");
+            throw new ApiError(422, "This repayment would leave less than the minimum remaining debt. Repay less or pay the full balance, allowing for accrued interest.");
           throw new ApiError(422, sim.error);
         }
         if (rpc.Api.isSimulationRestore(sim)) throw new ApiError(409, "Restore archived ledger entries and prepare again");
@@ -60,5 +62,24 @@ export function protocol(env: NodeJS.ProcessEnv, server?: rpc.Server) {
     if (!route) throw new Error("Unknown read method " + method);
     return (await route.invoke(args)).result as T;
   }
-  return { contracts, connection, networkPassphrase, read, collateralIds: (env.COLLATERAL_ASSET_IDS || "").split(",").map(id => id.trim()).filter(Boolean) };
+  async function supportedAssetIds(): Promise<string[]> {
+    const id = contracts.find(c => c.name === "collateral-vault")?.contractId;
+    if (!id) return [];
+    // This vault ABI has no list getter. DataKey::SupportedAssets is a
+    // persistent Vec<Address>; read the registry directly through RPC.
+    const key = xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+      contract: Address.fromString(id).toScAddress(),
+      key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("SupportedAssets")]),
+      durability: xdr.ContractDataDurability.persistent,
+    }));
+    const result = await connection.getLedgerEntries(key);
+    if (!result.entries.length) return [];
+    const entry = result.entries[0].val;
+    if (entry.type !== "contractData") throw new ApiError(502, "Invalid vault registry entry");
+    const assets: unknown = scValToNative(entry.contractData.val);
+    if (!Array.isArray(assets) || !assets.every(asset => typeof asset === "string" && StrKey.isValidContract(asset)))
+      throw new ApiError(502, "The vault returned an invalid supported asset list");
+    return assets;
+  }
+  return { contracts, connection, networkPassphrase, read, supportedAssetIds, collateralIds: [env.COLLATERAL_ASSET_IDS, env.ORACLE_ASSET_IDS].filter(Boolean).join(",").split(",").map(id => id.trim()).filter(Boolean) };
 }

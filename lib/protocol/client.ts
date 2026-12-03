@@ -32,7 +32,7 @@ export type PoolApi = {
   getTotalSupply(): Promise<number>;
   getAvailableLiquidity(): Promise<number>;
   getUtilizationBps(): Promise<number>;
-  borrow(user: string, asset: "USDC", amount: number): Promise<TxResult>;
+  borrow(user: string, asset: string, amount: number): Promise<TxResult>;
   repay(user: string, amount: number): Promise<RepayResult>;
   repayFor(payer: string, user: string, amount: number): Promise<RepayResult>;
   getDebt(user: string): Promise<Debt>;
@@ -71,7 +71,6 @@ export type AdminApi = {
       >
     >,
   ): Promise<void>;
-  setOraclePaused(paused: boolean): Promise<void>;
   setStalenessThreshold(sec: number): Promise<void>;
   markPriceStale(symbol: string, stale: boolean): Promise<void>;
   setFeeders(feeders: string[]): Promise<void>;

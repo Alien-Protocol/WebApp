@@ -24,7 +24,7 @@ import {
 import { useProtocolState } from "@/hooks/useProtocol";
 import { cn } from "@/lib/utils";
 import { formatUsd } from "@/lib/format";
-import { priceOf } from "@/lib/protocol/math";
+import { collateralQuote } from "@/lib/protocol/display-prices";
 import type { AssetConfig } from "@/lib/protocol/types";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -69,7 +69,7 @@ export default function MarketsPage() {
             </TableHeader>
             <TableBody>
               {state.assets.map((a) => {
-                const px = priceOf(a.symbol, state.prices);
+                const px = collateralQuote(state, a.asset)?.price;
                 const isUsdc = a.symbol === "USDC";
                 return (
                   <TableRow
@@ -96,18 +96,18 @@ export default function MarketsPage() {
                         <span className="text-white/40">
                           {px ? <RelativeTime at={px.timestamp} /> : "—"}
                         </span>
-                        {px ? <FreshBadge fresh={px.fresh} /> : "No price"}
+                        {px ? <FreshBadge fresh={px.fresh} /> : "Price unavailable"}
                       </div>
                     </TableCell>
                     <TableCell data-label="Borrow up to" className="px-3 py-3">
-                      {isUsdc ? (
+                      {isUsdc || !a.supported ? (
                         <span className="text-white/35">n/a</span>
                       ) : (
                         <BpsBadge bps={a.maxLtvBps} />
                       )}
                     </TableCell>
                     <TableCell data-label="Liquidation at" className="px-3 py-4">
-                      {isUsdc ? (
+                      {isUsdc || !a.supported ? (
                         <span className="text-white/35">n/a</span>
                       ) : (
                         <BpsBadge bps={a.liquidationThresholdBps} />
@@ -116,7 +116,7 @@ export default function MarketsPage() {
                     <TableCell data-label="Deposited / supplied" className="px-3 py-4 text-right tabular-nums">
                       {isUsdc
                         ? formatUsd(state.pool.totalSupply)
-                        : !px ? "—" : formatUsd(
+                        : !px?.fresh ? "—" : formatUsd(
                             state.analytics.collateralPosted[a.symbol] ?? 0,
                           )}
                     </TableCell>
@@ -153,7 +153,7 @@ function FreshBadge({ fresh }: { fresh: boolean }) {
       )}
       variant="outline"
     >
-      {fresh ? "Fresh" : "Stale"}
+      {fresh ? "Fresh" : "Stale price"}
     </Badge>
   );
 }
@@ -170,7 +170,7 @@ function AssetDrawer({
   const state = useProtocolState();
   if (!asset) return null;
 
-  const px = priceOf(asset.symbol, state.prices);
+  const px = collateralQuote(state, asset.asset)?.price;
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
@@ -201,7 +201,7 @@ function AssetDrawer({
           <Row
             k="Borrow up to"
             v={
-              asset.symbol === "USDC"
+              !asset.supported || asset.symbol === "USDC"
                 ? "n/a"
                 : `${(asset.maxLtvBps / 100).toFixed(0)}%`
             }
@@ -209,17 +209,18 @@ function AssetDrawer({
           <Row
             k="Liquidation threshold"
             v={
-              asset.symbol === "USDC"
+              !asset.supported || asset.symbol === "USDC"
                 ? "n/a"
                 : `${(asset.liquidationThresholdBps / 100).toFixed(0)}%`
             }
           />
-          <Row k="Price" v={px ? formatUsd(px.price) : "Unavailable"} />
-          <Row k="Price source" v={!px ? "Unavailable" : px.fresh ? "Contract oracle · Fresh" : "Contract oracle · Stale"} />
+          <Row k="Price" v={px ? formatUsd(px.price) : "Price unavailable"} />
+          {px && <Row k="Observed" v={new Date(px.timestamp * 1000).toUTCString()} />}
+          <Row k="Price source" v={!px ? "Unavailable" : px.fresh ? "Contract oracle · Fresh" : "Stale price"} />
         </dl>
 
         <div className="mt-6 flex flex-col gap-2">
-          {asset.symbol !== "USDC" ? (
+          {asset.symbol !== "USDC" ? (asset.supported &&
             <Button asChild>
               <Link href="/app/vault">Use as collateral</Link>
             </Button>

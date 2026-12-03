@@ -1,7 +1,6 @@
 export const adminDescriptions: Record<string, string> = {
   pause_operation: "Pause a specific operation while keeping other operations available.",
   unpause_operation: "Resume a previously paused operation.",
-  pause: "Pause the price oracle.", unpause: "Resume the price oracle.",
   add_supported_asset: "Enable a collateral asset and configure its borrowing limits.",
   set_asset_config: "Update an asset’s decimal scales and collateral limits.",
   remove_supported_asset: "Remove an asset from the supported collateral list.",
