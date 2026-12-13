@@ -160,6 +160,11 @@ export type ProtocolSnapshot = {
 
 export type TxResult = { txHash: string };
 
+export type CollateralPurchaseQuote = {
+  maxRepayRaw: string;
+  payment: number;
+  bonus: number;
+};
 export type RepayResult = TxResult & {
   interestPaid: number;
   principalPaid: number;

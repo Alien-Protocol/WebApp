@@ -22,6 +22,7 @@ for (const symbol of ["USDC", "EURC"]) test(`${symbol} pool signs the configured
   const decimals = symbol === "EURC" ? 6 : 7;
   state.assets = [{ symbol, asset: "borrow-token", tokenDecimals: decimals }, { symbol: "CETES", asset: "collateral-token", tokenDecimals: 7 }];
   const requests = [];
+  let liquidatable = true;
   const originalFetch = globalThis.fetch;
   const originalWindow = globalThis.window;
   globalThis.window = new EventTarget();
@@ -29,6 +30,11 @@ for (const symbol of ["USDC", "EURC"]) test(`${symbol} pool signs the configured
     const body = options.body && JSON.parse(options.body);
     requests.push({ url, body });
     if (url.startsWith("/api/v1/state")) return Response.json(state);
+    if (url.endsWith("/is_liquidatable/read")) return Response.json({ result: liquidatable });
+    if (url.endsWith("/calculate_partial_repayment/read"))
+      return Response.json({ result: "9007199254740993" });
+    if (url.endsWith("/calculate_bonus/read"))
+      return Response.json({ result: "720575940379280" });
     if (url.endsWith("/prepare")) return Response.json({ transactionXdr: "unsigned-envelope", networkPassphrase: network, requiredAuthSigners: [] });
     if (url.endsWith("/transactions")) return Response.json({ status: "PENDING", hash: "transaction-hash" }, { status: 202 });
     if (url.endsWith("/transactions/transaction-hash")) return Response.json({ status: "SUCCESS" });
@@ -38,6 +44,7 @@ for (const symbol of ["USDC", "EURC"]) test(`${symbol} pool signs the configured
   try {
     client.setAccount(account);
     await new Promise(resolve => { unsubscribe = client.subscribe(resolve); });
+    unsubscribe();
     const result = await client.vault.deposit(account, "CETES", "900719925.4740993");
     expect(requests[1]).toEqual({ url: "/api/v1/contracts/collateral-vault/deposit/prepare", body: {
       source: account, args: { user: account, asset: "collateral-token", amount: "9007199254740993" },
@@ -52,6 +59,19 @@ for (const symbol of ["USDC", "EURC"]) test(`${symbol} pool signs the configured
     await client.adminWrite("lending-pool", "pause_operation", account, { operation: { tag: "Borrow" }, reason: "Maintenance" });
     expect(requests.find(r => r.url.endsWith("/pause_operation/prepare")).body.source).toBe(account);
     expect(signed).toHaveLength(3);
+    const quote = await client.marketplace.quote("borrower");
+    expect(quote.maxRepayRaw).toBe("9007199254740993");
+    expect(quote.payment).toBe(Number("9007199254740993") / 10 ** decimals);
+    expect(requests.find((r) => r.url.endsWith("/calculate_bonus/read")).body.args).toEqual({
+      repaid_amount: "9007199254740993",
+    });
+    await client.marketplace.buy(account, "borrower", quote);
+    expect(requests.find((r) => r.url.endsWith("/liquidate/prepare")).body).toEqual({
+      source: account,
+      args: { liquidator: account, user: "borrower", max_repay_amount: "9007199254740993" },
+    });
+    liquidatable = false;
+    expect(await client.marketplace.quote("healthy-borrower")).toBeNull();
   } finally {
     unsubscribe?.();
     globalThis.fetch = originalFetch;

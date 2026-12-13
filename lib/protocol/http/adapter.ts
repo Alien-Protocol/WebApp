@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 import { supportsAdminAction, type AdminContract } from "../admin";
 import { appConfig } from "@/lib/config";
-import { emptySnapshot, type ProtocolSnapshot } from "../types";
+import { emptySnapshot, type ProtocolSnapshot, type CollateralPurchaseQuote } from "../types";
 
 
 let historyWarning: string | undefined;
@@ -138,6 +138,38 @@ export function createHttpClient() {
   }
   const pool = (method: string, user: string, amount: string) => write("lending-pool", method, user, snapshot.pool.borrowAsset, amount);
   return {
+    marketplace: {
+      async quote(borrower: string): Promise<CollateralPurchaseQuote | null> {
+        const read = async <T>(method: string, args: Record<string, unknown>) =>
+          (
+            await request<{ result: T }>("contracts/liquidation-engine/" + method + "/read", {
+              args,
+            })
+          ).result;
+        if (!(await read<boolean>("is_liquidatable", { user: borrower }))) return null;
+        const maxRepayRaw = await read<string>("calculate_partial_repayment", { user: borrower });
+        if (BigInt(maxRepayRaw) <= BigInt(0)) return null;
+        const bonusRaw = await read<string>("calculate_bonus", { repaid_amount: maxRepayRaw });
+        const token = snapshot.assets.find((asset) => asset.symbol === snapshot.pool.borrowAsset);
+        if (!token) throw new Error("Payment token unavailable. Refresh the page.");
+        const scale = 10 ** token.tokenDecimals;
+        return {
+          maxRepayRaw,
+          payment: Number(maxRepayRaw) / scale,
+          bonus: Number(bonusRaw) / scale,
+        };
+      },
+      async buy(buyer: string, borrower: string, quote: CollateralPurchaseQuote) {
+        const txHash = await send("liquidation-engine", "liquidate", buyer, {
+          liquidator: buyer,
+          user: borrower,
+          max_repay_amount: quote.maxRepayRaw,
+        });
+        revision++;
+        void refresh();
+        return { txHash };
+      },
+    },
     async loadAllActivity() {
       const version = revision;
       if (!user) return;
