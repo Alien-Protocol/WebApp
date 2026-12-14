@@ -1,5 +1,6 @@
 import { formatAmount } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { SegmentedMeter } from "./SegmentedMeter";
 
 export function UtilizationBar({
   pool,
@@ -9,8 +10,6 @@ export function UtilizationBar({
   className?: string;
 }) {
   const pct = Math.min(100, Math.max(0, pool.totalSupply > 0 ? 100 * pool.totalBorrowed / pool.totalSupply : 0));
-  const tone =
-    pct >= 90 ? "bg-white" : pct >= 70 ? "bg-white/70" : "bg-white/90";
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex items-baseline justify-between">
@@ -21,12 +20,7 @@ export function UtilizationBar({
           {formatAmount(pct)}%
         </span>
       </div>
-      <div className="h-2 overflow-hidden bg-white/10">
-        <div
-          className={cn("h-full transition-all duration-500", tone)}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      <SegmentedMeter percent={pct} />
     </div>
   );
 }

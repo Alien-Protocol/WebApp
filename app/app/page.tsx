@@ -14,7 +14,7 @@ import { formatAmount, formatUsd } from "@/lib/format";
 import { RelativeTime } from "@/components/app/RelativeTime";
 import { ADDRESSES } from "@/lib/protocol/constants";
 import { borrowLimitRemaining } from "@/lib/protocol/math";
-import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
+import { collateralDisplay, derivePosition, healthDisplay } from "@/lib/protocol/selectors";
 
 export default function DashboardPage() {
   const { isConnected, address } = useWallet();
@@ -30,11 +30,9 @@ export default function DashboardPage() {
     state.assets,
     debt?.total ?? 0,
   );
-  const priced = pos.collateral.every(c => state.prices.some(p => p.symbol === c.symbol));
-  const risk = state.vaultRisk?.[user];
   const collateral = collateralDisplay(pos, state);
   const collateralUsd = collateral.totalUsd;
-  const health = risk ? risk.healthFactor : priced || !state.debts[user]?.total ? pos.healthFactor : null;
+  const health = healthDisplay(pos, state, collateral.holdings);
 
   return (
     <div className="space-y-6">
@@ -68,7 +66,7 @@ export default function DashboardPage() {
         </div>
         <GlassCard className="space-y-4">
           {isConnected ? (
-            health != null ? <HealthFactorGauge hf={health} size={80} /> : <><span>—</span><ToastNotice message="Health factor unavailable" /></>
+            <HealthFactorGauge {...health} />
           ) : (
             <>
               <p className="font-raj text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">

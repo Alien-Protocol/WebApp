@@ -122,7 +122,7 @@ export default function MarketsPage() {
                     </TableCell>
                     <TableCell data-label="Utilization" className="px-5 py-4 text-right tabular-nums">
                       {isUsdc
-                        ? `${(state.pool.utilizationBps / 100).toFixed(2)}%`
+                        ? <span className="text-white">{(state.pool.utilizationBps / 100).toFixed(2)}%</span>
                         : "—"}
                     </TableCell>
                   </TableRow>

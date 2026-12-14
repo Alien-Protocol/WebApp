@@ -432,6 +432,47 @@ body {
   border-color: #fff;
 }
 
+[data-health-band="unknown"] { color: #a3a3a3; }
+[data-health-band="liquidatable"] { color: #ff595e; }
+[data-health-band="safe"] { color: #ffdb48; }
+[data-health-band="very-safe"] { color: #4ade80; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .utilization-fill {
+    animation: utilization-ignition 3.2s ease-in-out;
+    transition: width 900ms ease-out;
+  }
+
+  .utilization-fill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 34%, #ffffff73 50%, transparent 66%);
+    animation: utilization-shine 8s ease-in-out infinite;
+  }
+
+  .health-ring-fill {
+    animation: health-ring-ignition 3.2s ease-in-out;
+    transition: stroke-dashoffset 900ms ease-out;
+  }
+}
+
+@keyframes utilization-ignition {
+  0% { width: 0%; }
+  42%, 52% { width: 100%; }
+  77% { width: 0%; }
+}
+
+@keyframes utilization-shine {
+  0%, 65% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes health-ring-ignition {
+  0%, 77% { stroke-dashoffset: 100; }
+  42%, 52% { stroke-dashoffset: 0; }
+}
+
 .hf-pulse {
   animation: hf-pulse 1.6s ease-in-out infinite;
 }

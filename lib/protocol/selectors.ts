@@ -51,6 +51,20 @@ export function collateralDisplay(position: Position, snapshot: ProtocolSnapshot
     estimated: vaultValue == null && holdings.length > 0 && estimate !== null };
 }
 
+export function healthDisplay(position: Position, snapshot: ProtocolSnapshot, holdings: ReturnType<typeof collateralDisplay>["holdings"]) {
+  const missing = holdings.filter(h => !h.price).map(h => h.symbol);
+  const stale = holdings.filter(h => h.cached).map(h => h.symbol);
+  const messages = [];
+  if (missing.length) messages.push(`Price unavailable for ${missing.join(", ")}.`);
+  if (stale.length) messages.push(`Waiting for a fresh price for ${stale.join(", ")}.`);
+  if (messages.length) return { hf: null, message: messages.join(" ") };
+
+  const risk = snapshot.vaultRisk?.[position.user];
+  const hf = risk ? risk.healthFactor : position.healthFactor;
+  if (hf === "inf" || (hf !== null && Number.isFinite(hf))) return { hf };
+  return { hf: null, message: "A current health reading is unavailable." };
+}
+
 export function listUsers(snapshot: ProtocolSnapshot): string[] {
   return [
     ...new Set([

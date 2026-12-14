@@ -1,5 +1,5 @@
 import { formatHf, formatUsd } from "@/lib/format";
-import { healthLabel } from "@/lib/protocol/math";
+import { healthBand, healthLabel } from "@/lib/protocol/math";
 import type { ReactNode } from "react";
 
 export function PreviewPanel({
@@ -33,7 +33,7 @@ export function PreviewPanel({
 }
 
 export function hfText(hf: number | "inf") {
-  return hf === "inf" ? "No debt" : `${formatHf(hf)} · ${healthLabel(hf)}`;
+  return <span data-health-band={healthBand(hf)}>{hf === "inf" ? "No debt" : `${formatHf(hf)} · ${healthLabel(hf)}`}</span>;
 }
 
 export function usdText(n: number) {

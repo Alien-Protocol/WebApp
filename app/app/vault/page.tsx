@@ -15,9 +15,8 @@ import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
 import { formatAmount, formatUsd, parseAmount } from "@/lib/format";
 import { ADDRESSES } from "@/lib/protocol/constants";
-import { priceOf } from "@/lib/protocol/math";
 import { collateralQuote } from "@/lib/protocol/display-prices";
-import { collateralDisplay, derivePosition } from "@/lib/protocol/selectors";
+import { collateralDisplay, derivePosition, healthDisplay } from "@/lib/protocol/selectors";
 import { vault } from "@/lib/protocol";
 import { useState, useEffect } from "react";
 import { RelativeTime } from "@/components/app/RelativeTime";
@@ -41,11 +40,9 @@ export default function VaultPage() {
   const walletBal = state.wallets[user]?.[symbol];
   const held = state.holdings[user]?.[symbol] ?? 0;
   const debt = state.debts[user]?.total ?? 0;
-  const priced = pos.collateral.every(c => priceOf(c.symbol, state.prices));
-  const risk = state.vaultRisk?.[user];
   const collateral = collateralDisplay(pos, state);
   const collateralUsd = collateral.totalUsd;
-  const health = risk ? risk.healthFactor : priced || !state.debts[user]?.total ? pos.healthFactor : null;
+  const health = healthDisplay(pos, state, collateral.holdings);
   const depositPaused = state.pause.vault.deposit;
   const withdrawPaused = state.pause.vault.withdraw;
 
@@ -176,7 +173,7 @@ export default function VaultPage() {
         <GlassCard className="space-y-4">
           <h2 className="font-orbitron text-base tracking-wide">Position summary</h2>
           <ToastNotice message={collateral.cached && "Collateral estimates include stale oracle prices."} />
-          {health != null ? <HealthFactorGauge hf={health} size={88} /> : <><span>—</span><ToastNotice message="Health factor unavailable" /></>}
+          <HealthFactorGauge {...health} />
           <p className="flex flex-wrap items-baseline justify-between gap-2 border-t border-white/15 pt-4 text-sm text-white/65">
             <span>{collateral.estimated ? "Estimated collateral" : "Collateral"}</span> <strong className="text-xl tabular-nums text-white">{collateralUsd != null ? formatUsd(collateralUsd) : "—"}</strong>
           </p>
