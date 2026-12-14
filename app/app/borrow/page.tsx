@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTx } from "@/context/TxContext";
 import { useWallet } from "@/context/WalletContext";
 import { useProtocolState } from "@/hooks/useProtocol";
+import { appConfig } from "@/lib/config";
 import { formatAmount, parseAmount } from "@/lib/format";
 import { ADDRESSES } from "@/lib/protocol/constants";
 import {
@@ -41,7 +42,6 @@ export default function BorrowPage() {
   const n = parseAmount(amount);
   const pos = derivePosition(user, state);
   const debt = state.debts[user];
-  const limit = state.borrowAvailable ? state.borrowAvailable[user] : (tokenPrice ? borrowLimitRemaining(pos.collateral, state.assets, (debt?.total ?? 0) * tokenPrice) / tokenPrice : null);
   const weighted = weightedLiqUsd(pos.collateral, state.assets);
   const borrowPaused = state.pause.pool.borrow || state.pause.vault.borrow;
   const repayPaused = state.pause.pool.repay;
@@ -50,7 +50,13 @@ export default function BorrowPage() {
     return !p?.fresh;
   });
   const tokenStale = !priceOf(symbol, state.prices)?.fresh;
-  const oracleBlocked = limit == null || staleForUser || tokenStale;
+  const missingPrice = staleForUser || tokenStale;
+  const mock = appConfig.dataSource === "mock";
+  const limit = mock
+    ? (tokenPrice && !missingPrice ? borrowLimitRemaining(pos.collateral, state.assets, (debt?.total ?? 0) * tokenPrice) / tokenPrice : null)
+    : state.borrowAvailable?.[user];
+  const borrowNotice = limit != null ? null : state.borrowUnavailableReason?.[user] ??
+    (mock && missingPrice ? "Waiting for a fresh oracle price." : "Waiting for the pool to quote your borrow limit.");
   const nextBorrowHf = previewHfAfterBorrow(weighted, (debt?.total ?? 0) * (tokenPrice ?? 0), n * (tokenPrice ?? 0));
   const nextLtv = ltvPct(pos.collateralValueUsd, ((debt?.total ?? 0) + n) * (tokenPrice ?? 0));
   const risk = state.vaultRisk?.[user];
@@ -82,7 +88,6 @@ export default function BorrowPage() {
         description={`Borrow ${symbol} against your vault collateral, or repay outstanding debt.`}
       />
 
-      <ToastNotice message={state.borrowUnavailableReason?.[user]} />
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard label="Available to borrow" value={limit == null ? "—" : tokenText(limit)}  />
         <MetricCard label="Your debt" value={`${formatAmount(debt?.total ?? 0)} ${symbol}`} />
@@ -101,7 +106,7 @@ export default function BorrowPage() {
         <TabsContent value="borrow" className="mt-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <GlassCard className="space-y-4">
-              <ToastNotice message={oracleBlocked && (staleForUser || tokenStale ? "Waiting for a fresh oracle price." : "Borrowing is unavailable until the pool returns a quote.")} />
+              <ToastNotice message={borrowNotice} />
               <AmountInput
                 symbol={symbol}
                 asset={token?.asset}
@@ -110,22 +115,22 @@ export default function BorrowPage() {
                 maxLabel="Available to borrow"
                 max={limit ?? undefined}
                 usdPrice={tokenPrice}
-                disabled={borrowPaused || oracleBlocked}
+                disabled={borrowPaused || limit == null}
               />
               <PreviewPanel
                 rows={[
-                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || staleForUser || tokenStale ? "—" : hfText(nextBorrowHf) },
+                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || missingPrice ? "—" : hfText(nextBorrowHf) },
                   {
                     label: "Debt vs. collateral",
-                    before: staleForUser ? "—" : `${ltvPct(pos.collateralValueUsd, (debt?.total ?? 0) * (tokenPrice ?? 0)).toFixed(1)}%`,
-                    after: staleForUser ? "—" : `${nextLtv.toFixed(1)}%`,
+                    before: missingPrice ? "—" : `${ltvPct(pos.collateralValueUsd, (debt?.total ?? 0) * (tokenPrice ?? 0)).toFixed(1)}%`,
+                    after: missingPrice ? "—" : `${nextLtv.toFixed(1)}%`,
                   },
                   { label: "Debt", before: tokenText(debt?.total ?? 0), after: tokenText((debt?.total ?? 0) + n) },
                 ]}
               />
               <Button
                 type="button"
-                disabled={borrowPaused || oracleBlocked || n <= 0 || limit == null || n > limit}
+                disabled={borrowPaused || n <= 0 || limit == null || n > limit}
                 onClick={() =>
                   execute(
                     {
@@ -167,7 +172,7 @@ export default function BorrowPage() {
               />
               <PreviewPanel
                 rows={[
-                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || staleForUser || tokenStale ? "—" : hfText(nextRepayHf) },
+                  { label: "Health factor", before: health == null ? "—" : hfText(health), after: state.vaultRisk || missingPrice ? "—" : hfText(nextRepayHf) },
                   {
                     label: "Debt",
                     before: tokenText(debt?.total ?? 0),
