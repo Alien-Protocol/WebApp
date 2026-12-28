@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Exo_2, Geist_Mono, Inter, Orbitron, Rajdhani } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import "./globals.css";
@@ -77,6 +78,7 @@ export default function RootLayout({
           mobileOffset={{ bottom: "max(1rem, env(safe-area-inset-bottom))" }}
           offset={{ bottom: "1.5rem", right: "1rem" }}
         />
+        <Analytics />
       </body>
     </html>
   );
